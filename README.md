@@ -1,0 +1,123 @@
+# Territory & Aftermarket Coverage Map AI
+
+[![CI](https://github.com/jmottram-ai/territory-coverage-map-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/jmottram-ai/territory-coverage-map-ai/actions/workflows/ci.yml)
+
+**Live demo: <https://territory-coverage-map-ai.apexridepartners.workers.dev>**
+
+An interactive coverage map for a heavy-equipment **parts & service territory**. See which accounts are leaking parts spend, falling behind on preventive maintenance, piling up service tickets, or going too long without a rep visit. Then let the AI advisor turn the slice you are looking at into a **prioritized call plan with a weekly field route**.
+
+**Demo Mode is the default and costs $0 to run.** Anyone can try the live app with no API key. Visitors who want live LLM narrative can optionally bring their own OpenAI or Anthropic key (BYOK).
+
+> Every company, number, and note in this repo is synthetic. City coordinates are real public geography so the pins land on the right states; nothing describes a real business.
+
+![Coverage map dashboard](docs/preview-desktop.png)
+
+## The problem
+
+An aftermarket leader or territory rep covers dozens of accounts. Every week the same questions come up:
+
+- Where are we losing the **parts wallet** to online vendors and competitors?
+- Which accounts are **skipping PMs**, and will become breakdowns?
+- Where are **service tickets stacking up** while parts spend walks out the door?
+- Who has **not been visited in months**?
+- With five days and one truck, **where do I go first**, and in what order?
+
+This app puts those signals on one map, rolls them into live KPIs, and drafts the answer.
+
+## What it does
+
+| Feature | Details |
+|---|---|
+| **US coverage map** | Self-contained SVG map (Albers USA projection, Census state outlines). No map tiles, no API keys, no external requests, so it renders instantly. Pins are sized by parts wallet gap and colored by Risk Level, Parts Wallet Gap, or Open Tickets. |
+| **Filters** | Region, risk level, equipment focus (fleets that are 25%+ excavators, wheel loaders, generators, or skid steers), free-text search, color-by selector. |
+| **Live KPI bar** | Accounts shown, total parts wallet gap (and recoverable upside), high-risk accounts, open tickets, average PM compliance. All update as filters change. |
+| **Account panel** | Click a pin or a table row for wallet, capture vs. target, equipment mix, risk signals, and the operational note. |
+| **Sortable table** | Every metric, sorted either way, in sync with the map. |
+| **AI advisor** | Top 3 priority accounts with exact dollar upside and risk signals, parts & PM recovery plays, a weekly field route (Mon-Thu stops grouped by region and ordered nearest-first, Friday follow-ups), and executive risk callouts. |
+
+![AI Territory Prioritization Brief](docs/preview-brief.png)
+
+## Architecture
+
+~~~mermaid
+flowchart LR
+    U[Browser UI<br/>public/index.html + app.js] -- "GET /" --> A[Workers Static Assets<br/>public/]
+    A --> M[(us-map.json<br/>49 state outlines)]
+    U -- "GET /api/accounts" --> W[Cloudflare Worker<br/>src/worker.js → api.js]
+    U -- "POST /api/analyze<br/>filtered account ids" --> W
+    W --> D[(src/accounts.js<br/>26 synthetic accounts)]
+    W --> S[scoring.js<br/>risk, upside, priority]
+    W --> X{mode?}
+    X -- "demo (default, $0)" --> B[brief.js<br/>deterministic rules engine]
+    X -- "live (BYOK)" --> P[scrub.js<br/>redact PII + secrets]
+    P --> O[OpenAI Chat Completions<br/>JSON mode]
+    P --> N[Anthropic Messages]
+    O --> G[mergeLiveBrief<br/>narrative only]
+    N --> G
+    B --> R[Structured brief JSON]
+    G --> R
+    R --> U
+~~~
+
+The Worker has no database, KV, or stored secrets. Only `/api/*` runs the Worker first (`run_worker_first`); everything else is served straight from static assets.
+
+## Demo Mode vs. BYOK Live AI
+
+| | Demo Mode (default) | Live AI Mode (BYOK) |
+|---|---|---|
+| API key | None | Visitor's own OpenAI or Anthropic key |
+| Cost to the site owner | **$0** | **$0** (the visitor's provider bills their own key) |
+| Engine | Deterministic scoring and templates over the filtered slice | LLM writes the narrative on top of the same deterministic numbers |
+| Same input, same output? | Yes | No |
+| Dollar figures & rankings | Computed in code | Still computed in code. The merge step ignores model-invented ids and numbers |
+| Free-text focus question | PII-scrubbed, never sent anywhere | PII-scrubbed before the model call |
+
+**How BYOK keys are handled:** the key travels in the request body of that single `POST /api/analyze`, is used for one upstream call, and is never stored, logged, or echoed back. Upstream error bodies are not forwarded either (they can contain key fragments). The UI keeps the key in a password field in memory only.
+
+**PII scrubbing** (`src/scrub.js`) redacts emails, phone numbers, SSNs, card numbers, street addresses, and pasted API keys or bearer tokens from every free-text field before it reaches a model, and reports how many redactions it made.
+
+## How the numbers work
+
+| Metric | Definition |
+|---|---|
+| **Parts wallet gap** | `wallet × (100 − capture%)`: annual parts spend not captured today |
+| **12-month upside** | `wallet × (target − capture%)`, where target = capture + 20 points, capped at 85% |
+| **Risk score (0-100)** | 30% capture shortfall + 25% PM shortfall + 20% open tickets (12+ = max) + 25% visit staleness (90+ days = max) |
+| **Risk tier** | high ≥ 50 · medium ≥ 30 · low otherwise |
+| **Call priority** | 50% upside (vs. the biggest upside in the territory) + 50% risk score |
+
+## Run locally
+
+~~~bash
+npm install
+npm test            # node --test: 33 tests
+npm run dev         # wrangler dev on http://localhost:8787
+npm run deploy      # wrangler deploy (needs your own Cloudflare login)
+npm run build:map   # optional: regenerate public/us-map.json from us-atlas
+~~~
+
+Needs Node 20+ (CI runs Node 22). The tests cover the dataset schema and bounds, scoring and prioritization math, the filters and KPI roll-ups, the PII scrubber, every Worker API route including error handling, the BYOK request/response path with a mocked provider, a geometry check that **every pin projects inside its own state**, and a firewall test asserting the repo contains no employer terms.
+
+## Project layout
+
+~~~text
+public/            static UI: index.html, app.js, styles.css, us-map.json, shared filters.js + projection.js
+src/worker.js      Worker entry (delegates to api.js)
+src/api.js         routing, validation, /api/accounts, /api/analyze
+src/accounts.js    26 synthetic accounts across Midwest, Southeast, South Central, Mountain West
+src/scoring.js     risk, upside, priority
+src/brief.js       Demo Mode brief engine (priorities, plays, weekly route, callouts)
+src/live.js        BYOK provider calls + merge of model narrative into the brief
+src/scrub.js       PII / secret redaction
+scripts/           build-map.mjs (state outlines from us-atlas, verifies projection)
+tests/             node:test suites
+~~~
+
+## Data & credits
+
+- Accounts, figures, and notes are invented for this demo.
+- State outlines: US Census cartographic boundaries via the [`us-atlas`](https://github.com/topojson/us-atlas) package (ISC license), processed with `d3-geo` and `topojson-client`.
+
+## License
+
+MIT

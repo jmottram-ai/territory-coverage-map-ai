@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Territory & Aftermarket Coverage Map · AI Prioritization Advisor</title>
+  <meta name="description" content="Interactive aftermarket parts & service territory coverage map with a $0 Demo Mode and BYOK AI prioritization advisor. All data is synthetic." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1220'/%3E%3Ccircle cx='16' cy='14' r='6' fill='none' stroke='%2338bdf8' stroke-width='3'/%3E%3Cpath d='M16 28l-7-9h14z' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="13" r="6" fill="none" stroke="#38bdf8" stroke-width="3"/><path d="M16 28l-7-9h14z" fill="#38bdf8"/></svg></div>
+      <div>
+        <h1>Territory &amp; Aftermarket Coverage Map</h1>
+        <p class="sub">Parts &amp; service territory prioritization · <span id="acct-count">26</span> synthetic accounts · 4 regions</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge badge-demo" title="Demo Mode is deterministic and costs nothing to run">Demo Mode · $0</span>
+      <a class="badge badge-link" href="https://github.com/jmottram-ai/territory-coverage-map-ai" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis" id="kpis" aria-label="Key metrics for the filtered territory"></section>
+
+    <section class="filters" aria-label="Filters">
+      <label>Region
+        <select id="f-region"><option value="all">All regions</option></select>
+      </label>
+      <label>Risk level
+        <select id="f-risk">
+          <option value="all">All risk levels</option>
+          <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+        </select>
+      </label>
+      <label>Equipment focus
+        <select id="f-equipment"><option value="all">All equipment</option></select>
+      </label>
+      <label class="grow">Search
+        <input id="f-search" type="search" placeholder="Account, city, state…" autocomplete="off" />
+      </label>
+      <div class="colorby" role="group" aria-label="Color pins by">
+        <span class="lbl">Color by</span>
+        <div class="seg" id="colorby">
+          <button type="button" data-metric="risk" class="active">Risk Level</button>
+          <button type="button" data-metric="gap">Parts Wallet Gap</button>
+          <button type="button" data-metric="tickets">Open Tickets</button>
+        </div>
+      </div>
+      <button type="button" id="reset" class="ghost">Reset</button>
+    </section>
+
+    <section class="grid">
+      <div class="card map-card">
+        <div class="card-head">
+          <h2>Coverage Map</h2>
+          <div class="legend" id="legend"></div>
+        </div>
+        <div class="map-wrap" id="map-wrap">
+          <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of the contiguous United States with account pins"></svg>
+          <div id="tooltip" class="tooltip" hidden></div>
+          <div class="map-empty" id="map-empty" hidden>No accounts match these filters.</div>
+        </div>
+      </div>
+
+      <aside class="card panel" id="panel" aria-live="polite"></aside>
+    </section>
+
+    <section class="card advisor" id="advisor">
+      <div class="card-head">
+        <h2>AI Territory Prioritization &amp; Weekly Call-Plan Advisor</h2>
+        <span class="hint" id="advisor-scope"></span>
+      </div>
+      <div class="advisor-controls">
+        <div class="seg" id="mode" role="group" aria-label="Advisor mode">
+          <button type="button" data-mode="demo" class="active">Demo Mode · $0</button>
+          <button type="button" data-mode="live">Live AI · bring your own key</button>
+        </div>
+        <div class="live-fields" id="live-fields" hidden>
+          <label>Provider
+            <select id="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
+          </label>
+          <label class="grow">API key
+            <input id="apikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…  (used once, in memory only)" />
+          </label>
+          <label><span>Model <span class="opt">(optional)</span></span>
+            <input id="model" type="text" autocomplete="off" spellcheck="false" placeholder="provider default" />
+          </label>
+        </div>
+        <label class="grow focus"><span>Focus question <span class="opt">(optional)</span></span>
+          <input id="focus" type="text" maxlength="500" placeholder="e.g. Where should I spend my week if the Gulf Coast storm season starts early?" />
+        </label>
+        <button type="button" id="run" class="primary">Generate brief</button>
+      </div>
+      <p class="note">Optional free text is PII-scrubbed server-side before it reaches any model. Demo Mode never calls a model.</p>
+      <p class="note" id="live-note" hidden>Your key is sent only with this request, used for one call to your provider, and never stored or logged. Account data is synthetic; free text is PII-scrubbed server-side first.</p>
+      <div id="brief" class="brief" aria-live="polite">
+        <p class="placeholder">Filter the territory, then generate a brief: top priority accounts with dollar upside, recovery plays, a weekly field route, and executive risk callouts.</p>
+      </div>
+    </section>
+
+    <section class="card table-card">
+      <div class="card-head">
+        <h2>Accounts</h2>
+        <span class="hint">Click a column to sort · click a row to inspect</span>
+      </div>
+      <div class="table-scroll">
+        <table id="table">
+          <thead><tr id="thead"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>Portfolio demo by Jason Mottram · All companies, figures and notes are synthetic. No customer or employer data. ·
+    <a href="https://github.com/jmottram-ai/territory-coverage-map-ai" target="_blank" rel="noopener">Source on GitHub</a></p>
+  </footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

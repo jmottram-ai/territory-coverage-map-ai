@@ -1,0 +1,269 @@
+import { filterAccounts, summarize, REGIONS, EQUIPMENT } from "/filters.js";
+import { project } from "/projection.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+const usdShort = (n) => (n >= 1e6 ? "$" + (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M" : n >= 1e3 ? "$" + Math.round(n / 1e3) + "K" : "$" + n);
+
+const STATE_REGION = {};
+for (const [region, list] of Object.entries({
+  "Midwest": "IL IN IA KS MI MN MO NE ND OH SD WI",
+  "Southeast": "AL FL GA KY MS NC SC TN VA WV",
+  "South Central": "AR LA OK TX",
+  "Mountain West": "AZ CO ID MT NV NM UT WY",
+})) for (const st of list.split(" ")) STATE_REGION[st] = region;
+
+const RISK_COLORS = { high: "#ef4444", medium: "#f59e0b", low: "#22c55e" };
+const EQ_COLORS = { excavators: "#38bdf8", wheelLoaders: "#a78bfa", generators: "#f59e0b", skidSteers: "#34d399" };
+const lerp = (a, b, t) => a + (b - a) * t;
+function ramp(stops, t) {
+  t = Math.max(0, Math.min(1, t));
+  const x = t * (stops.length - 1), i = Math.min(Math.floor(x), stops.length - 2), f = x - i;
+  const c = stops[i].map((v, k) => Math.round(lerp(v, stops[i + 1][k], f)));
+  return "rgb(" + c.join(",") + ")";
+}
+const GAP_STOPS = [[56, 189, 248], [168, 85, 247], [244, 63, 94]];
+const TIX_STOPS = [[134, 239, 172], [250, 204, 21], [249, 115, 22], [220, 38, 38]];
+
+const state = { all: [], map: null, filters: { region: "all", risk: "all", equipment: "all", search: "" }, metric: "risk",
+  selectedId: null, sort: { key: "priorityScore", dir: -1 }, mode: "demo", maxGap: 1, maxTix: 12, minGap: 0 };
+
+const COLS = [
+  { key: "priorityScore", label: "Priority", fmt: (a) => '<span class="pri">' + a.priorityScore.toFixed(0) + "</span>" },
+  { key: "name", label: "Account", l: true, fmt: (a) => '<div class="nm">' + esc(a.name) + '</div><div class="sm">' + esc(a.city + ", " + a.state) + "</div>" },
+  { key: "region", label: "Region", l: true, fmt: (a) => esc(a.region) },
+  { key: "riskScore", label: "Risk", fmt: (a) => '<span class="risk ' + a.riskTier + '">' + a.riskTier + "</span>" },
+  { key: "walletGap", label: "Wallet gap", fmt: (a) => usd(a.walletGap) },
+  { key: "upside", label: "12-mo upside", fmt: (a) => usd(a.upside) },
+  { key: "partsCapturePct", label: "Capture", fmt: (a) => a.partsCapturePct + "%" },
+  { key: "openTickets", label: "Tickets", fmt: (a) => a.openTickets },
+  { key: "pmCompliancePct", label: "PM", fmt: (a) => a.pmCompliancePct + "%" },
+  { key: "daysSinceVisit", label: "Days since visit", fmt: (a) => a.daysSinceVisit },
+];
+
+const colorFor = (a) =>
+  state.metric === "risk" ? RISK_COLORS[a.riskTier]
+  : state.metric === "gap" ? ramp(GAP_STOPS, (a.walletGap - state.minGap) / (state.maxGap - state.minGap || 1))
+  : ramp(TIX_STOPS, a.openTickets / state.maxTix);
+const radiusFor = (a) => 5 + Math.sqrt(a.walletGap / state.maxGap) * 15;
+const visible = () => filterAccounts(state.all, state.filters);
+
+async function init() {
+  const [acc, map] = await Promise.all([fetch("/api/accounts").then((r) => r.json()), fetch("/us-map.json").then((r) => r.json())]);
+  state.all = acc.accounts;
+  state.map = map;
+  state.maxGap = Math.max(...state.all.map((a) => a.walletGap));
+  state.minGap = Math.min(...state.all.map((a) => a.walletGap));
+  state.maxTix = Math.max(...state.all.map((a) => a.openTickets));
+  $("acct-count").textContent = state.all.length;
+  for (const r of REGIONS) $("f-region").insertAdjacentHTML("beforeend", '<option value="' + esc(r) + '">' + esc(r) + "</option>");
+  for (const e of EQUIPMENT) $("f-equipment").insertAdjacentHTML("beforeend", '<option value="' + e.key + '">' + e.label.replace(/s$/, "") + "-heavy fleets</option>");
+  const top = [...state.all].sort((a, b) => b.priorityScore - a.priorityScore)[0];
+  const hash = new URLSearchParams(location.hash.slice(1));
+  state.selectedId = state.all.find((a) => a.id === hash.get("acct"))?.id || top.id;
+  buildStaticMap();
+  bind();
+  render();
+  if (hash.has("brief")) { await runBrief(); $("advisor").scrollIntoView({ block: "start" }); }
+}
+
+function buildStaticMap() {
+  const { states, borders } = state.map;
+  $("map").innerHTML =
+    '<g id="states">' + states.map((s) => '<path class="state r-' + esc(STATE_REGION[s.abbr] || "none") + '" data-st="' + s.abbr + '" d="' + s.d + '"><title>' + esc(s.name) + "</title></path>").join("") + "</g>" +
+    '<path class="borders" d="' + borders + '"/><g id="pins"></g>';
+}
+
+function bind() {
+  $("f-region").onchange = (e) => { state.filters.region = e.target.value; render(); };
+  $("f-risk").onchange = (e) => { state.filters.risk = e.target.value; render(); };
+  $("f-equipment").onchange = (e) => { state.filters.equipment = e.target.value; render(); };
+  $("f-search").oninput = (e) => { state.filters.search = e.target.value; render(); };
+  $("reset").onclick = () => {
+    state.filters = { region: "all", risk: "all", equipment: "all", search: "" };
+    for (const id of ["f-region", "f-risk", "f-equipment"]) $(id).value = "all";
+    $("f-search").value = "";
+    render();
+  };
+  $("colorby").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.metric = b.dataset.metric;
+    for (const x of $("colorby").children) x.classList.toggle("active", x === b);
+    render();
+  };
+  $("mode").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    state.mode = b.dataset.mode;
+    for (const x of $("mode").children) x.classList.toggle("active", x === b);
+    $("live-fields").hidden = state.mode !== "live";
+    $("live-note").hidden = state.mode !== "live";
+    $("run").textContent = state.mode === "live" ? "Generate live AI brief" : "Generate brief";
+  };
+  $("run").onclick = () => runBrief();
+  $("thead").onclick = (e) => {
+    const th = e.target.closest("th"); if (!th) return;
+    const key = th.dataset.key;
+    state.sort = { key, dir: state.sort.key === key ? -state.sort.dir : key === "name" || key === "region" ? 1 : -1 };
+    renderTable();
+  };
+  $("tbody").onclick = (e) => { const tr = e.target.closest("tr"); if (tr) select(tr.dataset.id); };
+  const pins = $("map");
+  pins.addEventListener("click", (e) => { const p = e.target.closest(".pin"); if (p) select(p.dataset.id); });
+  pins.addEventListener("pointermove", (e) => {
+    const p = e.target.closest(".pin");
+    if (!p) return hideTip();
+    showTip(state.all.find((a) => a.id === p.dataset.id), e);
+  });
+  pins.addEventListener("pointerleave", hideTip);
+}
+
+function select(id) { state.selectedId = id; renderMap(); renderTable(); renderPanel(); }
+
+function render() {
+  const list = visible();
+  renderKpis(list); renderMap(); renderLegend(); renderTable(); renderPanel();
+  $("advisor-scope").textContent = list.length + " of " + state.all.length + " accounts in scope";
+}
+
+function renderKpis(list) {
+  const k = summarize(list);
+  const card = (cls, label, value, sub) => '<div class="kpi ' + cls + '"><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="sub2">' + sub + "</div></div>";
+  $("kpis").innerHTML =
+    card("", "Accounts shown", k.accountsShown, "of " + state.all.length + " in territory") +
+    card("k-gap", "Total parts wallet gap", usdShort(k.totalWalletGap), usd(k.totalUpside) + " recoverable upside") +
+    card("k-risk", "High-risk accounts", k.highRiskAccounts, "need action this week") +
+    card("k-tix", "Open service tickets", k.openTickets, "across the slice") +
+    card("k-pm", "Avg PM compliance", k.avgPmCompliance + "%", "scheduled maintenance on time");
+}
+
+function renderMap() {
+  const list = visible(), ids = new Set(list.map((a) => a.id));
+  document.querySelectorAll(".state").forEach((el) => {
+    const r = STATE_REGION[el.dataset.st];
+    el.classList.toggle("dim", state.filters.region !== "all" && r !== state.filters.region);
+  });
+  const ghosts = state.all.filter((a) => !ids.has(a.id)).map((a) => { const [x, y] = project(a.lat, a.lng); return '<circle class="ghost-pin" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.5"/>'; }).join("");
+  const pins = [...list].sort((a, b) => b.walletGap - a.walletGap).map((a) => {
+    const [x, y] = project(a.lat, a.lng);
+    return '<circle class="pin' + (a.id === state.selectedId ? " selected" : "") + '" data-id="' + esc(a.id) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + radiusFor(a).toFixed(1) + '" fill="' + colorFor(a) + '"><title>' + esc(a.name) + "</title></circle>";
+  }).join("");
+  const sel = state.all.find((a) => a.id === state.selectedId);
+  let ring = "";
+  if (sel && ids.has(sel.id)) { const [x, y] = project(sel.lat, sel.lng); ring = '<circle class="ring" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (radiusFor(sel) + 5).toFixed(1) + '"/>'; }
+  $("pins").innerHTML = ghosts + pins + ring;
+  $("map-empty").hidden = list.length > 0;
+}
+
+function renderLegend() {
+  const gradient = (stops) => "linear-gradient(90deg," + [0, 0.5, 1].map((t) => ramp(stops, t)).join(",") + ")";
+  const sizes = [state.maxGap * 0.15, state.maxGap * 0.5, state.maxGap].map((g) => { const r = 5 + Math.sqrt(g / state.maxGap) * 15; return '<i style="width:' + r * 1.2 + "px;height:" + r * 1.2 + 'px"></i>'; }).join("");
+  let left;
+  if (state.metric === "risk") left = ["high", "medium", "low"].map((t) => '<span class="item"><span class="dot" style="background:' + RISK_COLORS[t] + '"></span>' + t[0].toUpperCase() + t.slice(1) + " risk</span>").join("");
+  else if (state.metric === "gap") left = '<span class="item">' + usdShort(state.minGap) + '<span class="bar" style="background:' + gradient(GAP_STOPS) + '"></span>' + usdShort(state.maxGap) + " parts wallet gap</span>";
+  else left = '<span class="item">0<span class="bar" style="background:' + gradient(TIX_STOPS) + '"></span>' + state.maxTix + "+ open tickets</span>";
+  $("legend").innerHTML = left + '<span class="size">Pin size = wallet gap ' + sizes + "</span>";
+}
+
+function showTip(a, e) {
+  const t = $("tooltip");
+  t.innerHTML = "<b>" + esc(a.name) + '</b><div class="tl">' + esc(a.city + ", " + a.state + " · " + a.region) + '</div>' +
+    '<div class="row"><span>Risk</span><span class="risk ' + a.riskTier + '">' + a.riskTier + "</span></div>" +
+    '<div class="row"><span>Parts wallet gap</span><b>' + usd(a.walletGap) + "</b></div>" +
+    '<div class="row"><span>Parts capture</span><b>' + a.partsCapturePct + "%</b></div>" +
+    '<div class="row"><span>Open tickets</span><b>' + a.openTickets + "</b></div>";
+  t.hidden = false;
+  const box = $("map-wrap").getBoundingClientRect();
+  let x = e.clientX - box.left + 14, y = e.clientY - box.top + 14;
+  if (x + t.offsetWidth > box.width - 6) x = e.clientX - box.left - t.offsetWidth - 14;
+  if (y + t.offsetHeight > box.height - 6) y = e.clientY - box.top - t.offsetHeight - 14;
+  t.style.left = Math.max(4, x) + "px"; t.style.top = Math.max(4, y) + "px";
+}
+const hideTip = () => { $("tooltip").hidden = true; };
+
+function renderPanel() {
+  const a = state.all.find((x) => x.id === state.selectedId);
+  if (!a) { $("panel").innerHTML = '<p class="placeholder">Select an account.</p>'; return; }
+  const total = a.fleetSize;
+  const mix = EQUIPMENT.map((e) => '<i style="width:' + (a.equipment[e.key] / total) * 100 + "%;background:" + EQ_COLORS[e.key] + '" title="' + e.label + '"></i>').join("");
+  const mixLegend = EQUIPMENT.map((e) => '<span><span style="color:' + EQ_COLORS[e.key] + '">●</span> ' + e.label + " <b>" + a.equipment[e.key] + "</b></span>").join("");
+  const signals = signalList(a).map((s) => "<li>" + esc(s) + "</li>").join("");
+  const inScope = visible().some((x) => x.id === a.id);
+  $("panel").innerHTML =
+    '<div><span class="risk ' + a.riskTier + '">' + a.riskTier + " risk · score " + a.riskScore.toFixed(0) + '</span><div class="pname" style="margin-top:8px">' + esc(a.name) + '</div><div class="ploc">' + esc(a.city + ", " + a.state + " · " + a.region) + "</div></div>" +
+    '<div class="pmetrics">' +
+      m("Annual parts wallet", usd(a.partsWallet)) + m("Wallet gap", usd(a.walletGap)) +
+      m("12-mo upside", usd(a.upside)) + m("Fleet size", a.fleetSize + " units") +
+      m("Open tickets", a.openTickets) + m("PM compliance", a.pmCompliancePct + "%") + "</div>" +
+    '<div><h3>Parts capture ' + a.partsCapturePct + "% → target " + a.targetCapturePct + '%</h3><div class="bar-track"><div class="bar-fill" style="width:' + a.partsCapturePct + '%"></div><div class="bar-target" style="left:' + a.targetCapturePct + '%"></div></div></div>' +
+    '<div><h3>Equipment mix</h3><div class="mix">' + mix + '</div><div class="mixlegend">' + mixLegend + "</div></div>" +
+    '<div><h3>Risk signals · last visit ' + a.daysSinceVisit + " days ago</h3><ul class=\"signals\">" + signals + "</ul></div>" +
+    '<div class="pnote">' + esc(a.note) + "</div>" +
+    '<button type="button" class="primary" id="analyze-one"' + (inScope ? "" : " disabled") + ">Analyze this account in the brief</button>";
+  $("analyze-one").onclick = () => { runBrief(a.id); $("advisor").scrollIntoView({ behavior: "smooth", block: "start" }); };
+}
+const m = (l, v) => '<div class="m"><div class="l">' + l + '</div><div class="v">' + v + "</div></div>";
+function signalList(a) {
+  const s = [];
+  if (a.partsCapturePct < 60) s.push("Parts capture " + a.partsCapturePct + "% (" + usd(a.walletGap) + " gap)");
+  if (a.pmCompliancePct < 65) s.push("PM compliance only " + a.pmCompliancePct + "%");
+  if (a.openTickets >= 6) s.push(a.openTickets + " open service tickets");
+  if (a.daysSinceVisit >= 45) s.push(a.daysSinceVisit + " days since last rep visit");
+  return s.length ? s : ["No risk thresholds tripped"];
+}
+
+function renderTable() {
+  const { key, dir } = state.sort;
+  $("thead").innerHTML = COLS.map((c) => '<th data-key="' + c.key + '" class="' + (c.l ? "l " : "") + (c.key === key ? "sorted" : "") + '">' + c.label + (c.key === key ? (dir > 0 ? " ▲" : " ▼") : "") + "</th>").join("");
+  const rows = [...visible()].sort((a, b) => (typeof a[key] === "string" ? a[key].localeCompare(b[key]) : a[key] - b[key]) * dir);
+  $("tbody").innerHTML = rows.map((a) => '<tr data-id="' + esc(a.id) + '" class="' + (a.id === state.selectedId ? "selected" : "") + '">' + COLS.map((c) => '<td class="' + (c.l ? "l" : "") + '">' + c.fmt(a) + "</td>").join("") + "</tr>").join("") ||
+    '<tr><td class="l" colspan="' + COLS.length + '">No accounts match these filters.</td></tr>';
+}
+
+async function runBrief(selectedId) {
+  const list = visible();
+  const btn = $("run");
+  const out = $("brief");
+  if (!list.length) { out.innerHTML = '<div class="error">No accounts match these filters. Loosen them and try again.</div>'; return; }
+  const body = { mode: state.mode, accountIds: list.map((a) => a.id), focus: $("focus").value.trim() };
+  if (selectedId) body.selectedId = selectedId;
+  if (state.mode === "live") {
+    body.provider = $("provider").value; body.apiKey = $("apikey").value.trim();
+    if ($("model").value.trim()) body.model = $("model").value.trim();
+    if (!body.apiKey) { out.innerHTML = '<div class="error">Enter your own API key to use Live AI mode, or switch back to Demo Mode ($0, no key).</div>'; return; }
+  }
+  btn.disabled = true; const label = btn.textContent; btn.innerHTML = '<span class="spinner"></span>Analyzing…';
+  try {
+    const res = await fetch("/api/analyze", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error?.message || "Request failed (" + res.status + ")");
+    out.innerHTML = renderBrief(data.brief, data.meta);
+  } catch (err) {
+    out.innerHTML = '<div class="error">' + esc(err.message) + "</div>";
+  } finally {
+    btn.disabled = false; btn.textContent = label;
+  }
+}
+
+function renderBrief(b, meta) {
+  const chips = (l) => '<div class="chips">' + l.map((s) => '<span class="chip">' + esc(s) + "</span>").join("") + "</div>";
+  const metaLine = '<span class="pill">' + (meta.mode === "live" ? "Live AI · " + esc(meta.provider) + " · " + esc(meta.model) : "Demo Mode · deterministic · $0") + "</span>" +
+    '<span class="pill">' + meta.accountsAnalyzed + " accounts</span><span class='pill'>" + meta.latencyMs + " ms</span>" +
+    (meta.mode === "live" ? '<span class="pill">' + meta.piiRedactions + " PII redactions</span>" : "");
+  const pri = b.topPriorities.map((p) =>
+    '<div class="bcard"><div class="top"><div><div class="rank">#' + p.rank + ' PRIORITY</div><div class="nm">' + esc(p.name) + '</div><div class="loc">' + esc(p.city + ", " + p.state + " · " + p.region) + ' · <span class="risk ' + p.riskTier + '">' + p.riskTier + '</span></div></div><div class="usd">' + usd(p.upside) + "<small>12-mo upside</small></div></div>" +
+    chips(p.signals) + "<p><b>Why:</b> " + esc(p.rationale) + "</p><p><b>Next step:</b> " + esc(p.nextStep) + "</p></div>").join("");
+  const plays = b.recoveryPlays.map((p) => '<div class="bcard"><div class="nm">' + esc(p.title) + "</div>" + (p.metric ? '<div class="metric">' + esc(p.metric) + "</div>" : "") + "<p>" + esc(p.detail) + "</p></div>").join("");
+  const days = b.weeklyPlan.map((d) =>
+    '<div class="bcard day"><div class="dn">' + esc(d.day) + '</div><div class="focus">' + esc(d.focus) + "</div>" + (d.driveMiles ? '<div class="miles">≈ ' + d.driveMiles + " mi between stops</div>" : '<div class="miles">Office day</div>') +
+    "<ul>" + d.actions.map((a) => "<li>" + esc(a) + "</li>").join("") + "</ul></div>").join("");
+  const focus = b.accountFocus ? '<div class="bsec"><h3>Account focus · ' + esc(b.accountFocus.name) + '</h3><div class="bcard"><div class="top"><div class="nm">' + esc(b.accountFocus.city + ", " + b.accountFocus.state) + '</div><div class="usd">' + usd(b.accountFocus.upside) + "<small>12-mo upside</small></div></div>" + chips(b.accountFocus.signals) +
+    "<p><b>Next step:</b> " + esc(b.accountFocus.nextStep) + "</p>" + (b.accountFocus.versusRegion ? "<p>" + esc(b.accountFocus.versusRegion) + "</p>" : "") + "</div></div>" : "";
+  return '<div class="brief-title">' + esc(b.title) + '</div><div class="brief-summary">' + esc(b.headline || b.summary) + '</div><div class="brief-meta">' + metaLine + "</div>" +
+    '<div class="bsec"><h3>Top 3 priority accounts</h3><div class="cards3">' + pri + "</div></div>" + focus +
+    '<div class="bsec"><h3>Parts &amp; PM recovery plays</h3><div class="cards2">' + plays + "</div></div>" +
+    '<div class="bsec"><h3>Suggested weekly field route</h3><div class="days">' + days + "</div></div>" +
+    '<div class="bsec"><h3>Executive risk callouts</h3><ul class="callouts">' + b.executiveCallouts.map((c) => "<li>" + esc(c) + "</li>").join("") + "</ul></div>";
+}
+
+init().catch((err) => { document.body.insertAdjacentHTML("afterbegin", '<div class="error" style="margin:16px">Failed to load: ' + esc(err.message) + "</div>"); });
