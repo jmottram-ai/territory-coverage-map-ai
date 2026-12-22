@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/jmottram-ai/territory-coverage-map-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/jmottram-ai/territory-coverage-map-ai/actions/workflows/ci.yml)
 
-**Live demo: <https://territory-coverage-map-ai.jmottram-ai.workers.dev>**
+**Live demo: <https://map.jmottram-ai.com>**
 
 An interactive coverage map for a heavy-equipment **parts & service territory**. See which accounts are leaking parts spend, falling behind on preventive maintenance, piling up service tickets, or going too long without a rep visit. Then let the AI advisor turn the slice you are looking at into a **prioritized call plan with a weekly field route**.
 
