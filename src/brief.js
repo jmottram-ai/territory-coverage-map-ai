@@ -17,8 +17,8 @@ export function haversineMiles(a, b) {
 /** Risk signals that tripped a threshold, in plain language. */
 export function signalsFor(a) {
   const s = [];
-  if (a.partsCapturePct < 50) s.push(`Parts capture only ${a.partsCapturePct}% (${money(a.walletGap)} of wallet going elsewhere)`);
-  else if (a.partsCapturePct < 60) s.push(`Parts capture ${a.partsCapturePct}% (${money(a.walletGap)} gap)`);
+  if (a.partsCapturePct < 50) s.push(`Parts capture only ${a.partsCapturePct}% (${money(a.walletGap)} Parts Opportunity)`);
+  else if (a.partsCapturePct < 60) s.push(`Parts capture ${a.partsCapturePct}% (${money(a.walletGap)} Parts Opportunity)`);
   if (a.pmCompliancePct < 65) s.push(`PM compliance ${a.pmCompliancePct}%`);
   if (a.openTickets >= 6) s.push(`${a.openTickets} open service tickets`);
   if (a.daysSinceVisit >= 45) s.push(`${a.daysSinceVisit} days since last rep visit`);
@@ -217,7 +217,7 @@ export function buildBrief(slice, opts = {}) {
   const k = summarize(slice);
   return {
     title: "Territory Prioritization & Weekly Call-Plan Brief",
-    summary: `${k.accountsShown} ${plural(k.accountsShown, "account")} in scope · ${money(k.totalWalletGap)} parts wallet gap · ${money(k.totalUpside)} recoverable upside · ${k.highRiskAccounts} high-risk · ${k.openTickets} open tickets · ${k.avgPmCompliance}% avg PM compliance`,
+    summary: `${k.accountsShown} ${plural(k.accountsShown, "account")} in scope · ${money(k.totalWalletGap)} Parts Opportunity · ${money(k.totalUpside)} recoverable upside · ${k.highRiskAccounts} high-risk · ${k.openTickets} open tickets · ${k.avgPmCompliance}% avg PM compliance`,
     kpis: k,
     topPriorities: topPriorities(ranked),
     recoveryPlays: recoveryPlays(slice),

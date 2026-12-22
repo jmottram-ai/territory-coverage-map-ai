@@ -34,7 +34,7 @@ const COLS = [
   { key: "name", label: "Account", l: true, fmt: (a) => '<div class="nm">' + esc(a.name) + '</div><div class="sm">' + esc(a.city + ", " + a.state) + "</div>" },
   { key: "region", label: "Region", l: true, fmt: (a) => esc(a.region) },
   { key: "riskScore", label: "Risk", fmt: (a) => '<span class="risk ' + a.riskTier + '">' + a.riskTier + "</span>" },
-  { key: "walletGap", label: "Wallet gap", fmt: (a) => usd(a.walletGap) },
+  { key: "walletGap", label: "Parts Opportunity", fmt: (a) => usd(a.walletGap) },
   { key: "upside", label: "12-mo upside", fmt: (a) => usd(a.upside) },
   { key: "partsCapturePct", label: "Capture", fmt: (a) => a.partsCapturePct + "%" },
   { key: "openTickets", label: "Tickets", fmt: (a) => a.openTickets },
@@ -131,7 +131,7 @@ function renderKpis(list) {
   const card = (cls, label, value, sub) => '<div class="kpi ' + cls + '"><div class="label">' + label + '</div><div class="value">' + value + '</div><div class="sub2">' + sub + "</div></div>";
   $("kpis").innerHTML =
     card("", "Accounts shown", k.accountsShown, "of " + state.all.length + " in territory") +
-    card("k-gap", "Total parts wallet gap", usdShort(k.totalWalletGap), usd(k.totalUpside) + " recoverable upside") +
+    card("k-gap", "Total Parts Opportunity", usdShort(k.totalWalletGap), usd(k.totalUpside) + " recoverable upside") +
     card("k-risk", "High-risk accounts", k.highRiskAccounts, "need action this week") +
     card("k-tix", "Open service tickets", k.openTickets, "across the slice") +
     card("k-pm", "Avg PM compliance", k.avgPmCompliance + "%", "scheduled maintenance on time");
@@ -160,16 +160,16 @@ function renderLegend() {
   const sizes = [state.maxGap * 0.15, state.maxGap * 0.5, state.maxGap].map((g) => { const r = 5 + Math.sqrt(g / state.maxGap) * 15; return '<i style="width:' + r * 1.2 + "px;height:" + r * 1.2 + 'px"></i>'; }).join("");
   let left;
   if (state.metric === "risk") left = ["high", "medium", "low"].map((t) => '<span class="item"><span class="dot" style="background:' + RISK_COLORS[t] + '"></span>' + t[0].toUpperCase() + t.slice(1) + " risk</span>").join("");
-  else if (state.metric === "gap") left = '<span class="item">' + usdShort(state.minGap) + '<span class="bar" style="background:' + gradient(GAP_STOPS) + '"></span>' + usdShort(state.maxGap) + " parts wallet gap</span>";
+  else if (state.metric === "gap") left = '<span class="item">' + usdShort(state.minGap) + '<span class="bar" style="background:' + gradient(GAP_STOPS) + '"></span>' + usdShort(state.maxGap) + " Parts Opportunity</span>";
   else left = '<span class="item">0<span class="bar" style="background:' + gradient(TIX_STOPS) + '"></span>' + state.maxTix + "+ open tickets</span>";
-  $("legend").innerHTML = left + '<span class="size">Pin size = wallet gap ' + sizes + "</span>";
+  $("legend").innerHTML = left + '<span class="size">Pin size = Parts Opportunity ' + sizes + "</span>";
 }
 
 function showTip(a, e) {
   const t = $("tooltip");
   t.innerHTML = "<b>" + esc(a.name) + '</b><div class="tl">' + esc(a.city + ", " + a.state + " · " + a.region) + '</div>' +
     '<div class="row"><span>Risk</span><span class="risk ' + a.riskTier + '">' + a.riskTier + "</span></div>" +
-    '<div class="row"><span>Parts wallet gap</span><b>' + usd(a.walletGap) + "</b></div>" +
+    '<div class="row"><span>Parts Opportunity</span><b>' + usd(a.walletGap) + "</b></div>" +
     '<div class="row"><span>Parts capture</span><b>' + a.partsCapturePct + "%</b></div>" +
     '<div class="row"><span>Open tickets</span><b>' + a.openTickets + "</b></div>";
   t.hidden = false;
@@ -192,7 +192,7 @@ function renderPanel() {
   $("panel").innerHTML =
     '<div><span class="risk ' + a.riskTier + '">' + a.riskTier + " risk · score " + a.riskScore.toFixed(0) + '</span><div class="pname" style="margin-top:8px">' + esc(a.name) + '</div><div class="ploc">' + esc(a.city + ", " + a.state + " · " + a.region) + "</div></div>" +
     '<div class="pmetrics">' +
-      m("Annual parts wallet", usd(a.partsWallet)) + m("Wallet gap", usd(a.walletGap)) +
+      m("Annual parts wallet", usd(a.partsWallet)) + m("Parts Opportunity", usd(a.walletGap)) +
       m("12-mo upside", usd(a.upside)) + m("Fleet size", a.fleetSize + " units") +
       m("Open tickets", a.openTickets) + m("PM compliance", a.pmCompliancePct + "%") + "</div>" +
     '<div><h3>Parts capture ' + a.partsCapturePct + "% → target " + a.targetCapturePct + '%</h3><div class="bar-track"><div class="bar-fill" style="width:' + a.partsCapturePct + '%"></div><div class="bar-target" style="left:' + a.targetCapturePct + '%"></div></div></div>' +
@@ -205,7 +205,7 @@ function renderPanel() {
 const m = (l, v) => '<div class="m"><div class="l">' + l + '</div><div class="v">' + v + "</div></div>";
 function signalList(a) {
   const s = [];
-  if (a.partsCapturePct < 60) s.push("Parts capture " + a.partsCapturePct + "% (" + usd(a.walletGap) + " gap)");
+  if (a.partsCapturePct < 60) s.push("Parts capture " + a.partsCapturePct + "% (" + usd(a.walletGap) + " Parts Opportunity)");
   if (a.pmCompliancePct < 65) s.push("PM compliance only " + a.pmCompliancePct + "%");
   if (a.openTickets >= 6) s.push(a.openTickets + " open service tickets");
   if (a.daysSinceVisit >= 45) s.push(a.daysSinceVisit + " days since last rep visit");

@@ -28,9 +28,9 @@ This app puts those signals on one map, rolls them into live KPIs, and drafts th
 
 | Feature | Details |
 |---|---|
-| **US coverage map** | Self-contained SVG map (Albers USA projection, Census state outlines). No map tiles, no API keys, no external requests, so it renders instantly. Pins are sized by parts wallet gap and colored by Risk Level, Parts Wallet Gap, or Open Tickets. |
+| **US coverage map** | Self-contained SVG map (Albers USA projection, Census state outlines). No map tiles, no API keys, no external requests, so it renders instantly. Pins are sized by Parts Opportunity and colored by Risk Level, Parts Opportunity, or Open Tickets. |
 | **Filters** | Region, risk level, equipment focus (fleets that are 25%+ excavators, wheel loaders, generators, or skid steers), free-text search, color-by selector. |
-| **Live KPI bar** | Accounts shown, total parts wallet gap (and recoverable upside), high-risk accounts, open tickets, average PM compliance. All update as filters change. |
+| **Live KPI bar** | Accounts shown, Total Parts Opportunity (and recoverable upside), high-risk accounts, open tickets, average PM compliance. All update as filters change. |
 | **Account panel** | Click a pin or a table row for wallet, capture vs. target, equipment mix, risk signals, and the operational note. |
 | **Sortable table** | Every metric, sorted either way, in sync with the map. |
 | **AI advisor** | Top 3 priority accounts with exact dollar upside and risk signals, parts & PM recovery plays, a weekly field route (Mon-Thu stops grouped by region and ordered nearest-first, Friday follow-ups), and executive risk callouts. |
@@ -80,7 +80,7 @@ The Worker has no database, KV, or stored secrets. Only `/api/*` runs the Worker
 
 | Metric | Definition |
 |---|---|
-| **Parts wallet gap** | `wallet × (100 − capture%)`: annual parts spend not captured today |
+| **Parts Opportunity** | `wallet × (100 − capture%)`: annual parts spend not captured today |
 | **12-month upside** | `wallet × (target − capture%)`, where target = capture + 20 points, capped at 85% |
 | **Risk score (0-100)** | 30% capture shortfall + 25% PM shortfall + 20% open tickets (12+ = max) + 25% visit staleness (90+ days = max) |
 | **Risk tier** | high ≥ 50 · medium ≥ 30 · low otherwise |

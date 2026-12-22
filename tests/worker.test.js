@@ -58,7 +58,7 @@ test("POST /api/analyze in Demo Mode (default) returns the full structured brief
   const b = j.brief;
   assert.equal(b.topPriorities.length, 3);
   assert.ok(b.recoveryPlays.length >= 1 && b.weeklyPlan.length >= 2 && b.executiveCallouts.length >= 1);
-  assert.match(b.summary, /parts wallet gap/);
+  assert.match(b.summary, /Parts Opportunity/);
 });
 
 test("analyze honours the filtered slice and selected account", async () => {
