@@ -108,6 +108,20 @@
       <aside class="card panel" id="panel" aria-live="polite"></aside>
     </section>
 
+    <div id="fleet-drawer" class="drawer" hidden>
+      <div class="drawer-backdrop" id="fleet-backdrop"></div>
+      <div class="drawer-panel" id="fleet-panel" role="dialog" aria-modal="true" aria-labelledby="fleet-title" tabindex="-1">
+        <div class="drawer-head">
+          <div>
+            <p class="drawer-kicker">Fleet &amp; Public Account Profile</p>
+            <h2 id="fleet-title">Account fleet</h2>
+          </div>
+          <button type="button" class="drawer-close" id="fleet-close" aria-label="Close fleet profile">Close</button>
+        </div>
+        <div id="fleet-body" class="drawer-body"></div>
+      </div>
+    </div>
+
     <section class="card advisor" id="advisor">
       <div class="card-head">
         <h2>AI Territory Prioritization &amp; Weekly Call-Plan Advisor</h2>

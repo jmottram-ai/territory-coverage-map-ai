@@ -17,7 +17,7 @@ export function fleetSize(a) {
   return e.excavators + e.wheelLoaders + e.generators + e.skidSteers;
 }
 
-/** Dollars of annual parts wallet the dealer is NOT capturing today. */
+/** Dollars of annual parts spend the dealer is NOT capturing today. */
 export function walletGap(a) {
   return Math.round((a.partsWallet * (100 - a.partsCapturePct)) / 100);
 }

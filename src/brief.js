@@ -69,9 +69,9 @@ function recoveryPlays(slice) {
     const value = low.reduce((s, a) => s + a.upside, 0);
     const r = rankByPriority(low);
     plays.push({
-      title: "Parts Wallet Recovery",
+      title: "Annual Parts Spend Recovery",
       metric: `${money(value)} upside across ${low.length} ${plural(low.length, "account")}`,
-      detail: `${low.length} ${plural(low.length, "account")} capture under 60% of their parts wallet. Moving each up 20 points is worth ${money(value)} a year. Lead with ${names(r)}: propose stocking agreements on wear parts and a fleet-wide filter and fluids program.`,
+      detail: `${low.length} ${plural(low.length, "account")} capture under 60% of their annual parts spend. Moving each up 20 points is worth ${money(value)} a year. Lead with ${names(r)}: propose stocking agreements on wear parts and a fleet-wide filter and fluids program.`,
       accounts: r.map((a) => a.id),
       value,
     });
