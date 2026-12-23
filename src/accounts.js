@@ -304,13 +304,13 @@ export const ACCOUNTS = [
     note: "Fast-growing metro work; skid steer attachments and wear parts are the quickest wins."
   },
   {
-    id: "sunshine-state-grading",
-    name: "Sunshine State Grading",
-    city: "Tampa",
-    state: "FL",
+    id: "chattanooga-ridge-grading",
+    name: "Chattanooga Ridge Grading",
+    city: "Chattanooga",
+    state: "TN",
     region: "Southeast",
-    lat: 27.9506,
-    lng: -82.4572,
+    lat: 35.0456,
+    lng: -85.3097,
     fleetSize: 25,
     equipment: {
       excavators: 9,

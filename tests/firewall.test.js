@@ -57,3 +57,8 @@ test("firewall: dataset content is fictional and generic", () => {
     assert.ok(!/@|https?:\/\//.test(text), a.id + " should not contain contact details or links");
   }
 });
+
+test("firewall: no synthetic account uses state FL", () => {
+  const florida = ACCOUNTS.filter((a) => a.state === "FL");
+  assert.deepEqual(florida.map((a) => a.id), [], "Florida synthetic accounts are not allowed");
+});
