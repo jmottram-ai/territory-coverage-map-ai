@@ -14,7 +14,7 @@ An interactive coverage map for a heavy-equipment **parts & service territory**.
 
 An aftermarket leader or territory rep covers dozens of accounts. Every week the same questions come up:
 
-- Where are we losing the **parts wallet** to online vendors and competitors?
+- Where are we losing **annual parts spend** to online vendors and competitors?
 - Which accounts are **skipping PMs**, and will become breakdowns?
 - Where are **service tickets stacking up** while parts spend walks out the door?
 - Who has **not been visited in months**?
@@ -29,7 +29,8 @@ This app puts those signals on one map, rolls them into live KPIs, and drafts th
 | **US coverage map** | Self-contained SVG map (Albers USA projection, Census state outlines). No map tiles, no API keys, no external requests, so it renders instantly. Pins are sized by Parts Opportunity and colored by Risk Level, Parts Opportunity, or Open Tickets. |
 | **Filters** | Region, risk level, equipment focus (fleets that are 25%+ excavators, wheel loaders, generators, or skid steers), free-text search, color-by selector. |
 | **Live KPI bar** | Accounts shown, Total Parts Opportunity (and recoverable upside), high-risk accounts, open tickets, average PM compliance. All update as filters change. |
-| **Account panel** | Click a pin or a table row for wallet, capture vs. target, equipment mix, risk signals, and the operational note. |
+| **Account panel** | Click a pin or a table row for Annual Parts Spend, capture vs. target, equipment mix, risk signals, and the operational note. **Fleet size** opens the Fleet & Public Account Profile drawer. **Open tickets** deep-links to that account on [triage.jmottram-ai.com](https://triage.jmottram-ai.com). |
+| **Fleet & Public Account Profile** | Deterministic synthetic equipment roster matching fleet size and category counts, demo GPS status (~80% live, ~20% field exceptions), and simulated USDOT/FMCSA, permit, bid, and compliance notes. All of it is labeled synthetic demo data. |
 | **Sortable table** | Every metric, sorted either way, in sync with the map. |
 | **AI advisor** | Top 3 priority accounts with exact dollar upside and risk signals, parts & PM recovery plays, a weekly field route (Mon-Thu stops grouped by region and ordered nearest-first, Friday follow-ups), and executive risk callouts. |
 
@@ -78,8 +79,8 @@ The Worker has no database, KV, or stored secrets. Only `/api/*` runs the Worker
 
 | Metric | Definition |
 |---|---|
-| **Parts Opportunity** | `wallet × (100 − capture%)`: annual parts spend not captured today |
-| **12-month upside** | `wallet × (target − capture%)`, where target = capture + 20 points, capped at 85% |
+| **Parts Opportunity** | `annual parts spend × (100 − capture%)`: annual parts spend not captured today |
+| **12-month upside** | `annual parts spend × (target − capture%)`, where target = capture + 20 points, capped at 85% |
 | **Risk score (0-100)** | 30% capture shortfall + 25% PM shortfall + 20% open tickets (12+ = max) + 25% visit staleness (90+ days = max) |
 | **Risk tier** | high ≥ 50 · medium ≥ 30 · low otherwise |
 | **Call priority** | 50% upside (vs. the biggest upside in the territory) + 50% risk score |
@@ -88,18 +89,18 @@ The Worker has no database, KV, or stored secrets. Only `/api/*` runs the Worker
 
 ~~~bash
 npm install
-npm test            # node --test: 33 tests
+npm test            # node --test
 npm run dev         # wrangler dev on http://localhost:8787
 npm run deploy      # wrangler deploy (needs your own Cloudflare login)
 npm run build:map   # optional: regenerate public/us-map.json from us-atlas
 ~~~
 
-Needs Node 20+. The tests cover the dataset schema and bounds, scoring and prioritization math, the filters and KPI roll-ups, the PII scrubber, every Worker API route including error handling, the BYOK request/response path with a mocked provider, a geometry check that **every pin projects inside its own state**, and a firewall test asserting the repo contains no employer terms.
+Needs Node 20+. The tests cover the dataset schema and bounds, scoring and prioritization math, the filters and KPI roll-ups, the PII scrubber, every Worker API route including error handling, the BYOK request/response path with a mocked provider, a geometry check that **every pin projects inside its own state**, the Annual Parts Spend label, the deterministic fleet roster and GPS mix, the synthetic public-record profile, the Open Tickets triage deep-link, and a firewall test asserting the repo contains no employer terms.
 
 ## Project layout
 
 ~~~text
-public/            static UI: index.html, app.js, styles.css, us-map.json, shared filters.js + projection.js
+public/            static UI: index.html, app.js, styles.css, us-map.json, shared filters.js + projection.js + fleet.js
 src/worker.js      Worker entry (delegates to api.js)
 src/api.js         routing, validation, /api/accounts, /api/analyze
 src/accounts.js    26 synthetic accounts across Midwest, Southeast, South Central, Mountain West
@@ -113,7 +114,7 @@ tests/             node:test suites
 
 ## Data & credits
 
-- Accounts, figures, and notes are invented for this demo.
+- Accounts, figures, notes, fleet rosters, GPS pings, and public-record profiles are invented for this demo.
 - State outlines: US Census cartographic boundaries via the [`us-atlas`](https://github.com/topojson/us-atlas) package (ISC license), processed with `d3-geo` and `topojson-client`.
 
 ## License

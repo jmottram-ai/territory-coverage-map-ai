@@ -278,7 +278,7 @@ export const ACCOUNTS = [
     pmCompliancePct: 93,
     daysSinceVisit: 12,
     riskTier: "low",
-    note: "Loader-centric quarry with a dedicated parts buyer; stable relationship and a strong wallet to defend."
+    note: "Loader-centric quarry with a dedicated parts buyer; stable relationship and strong annual parts spend to defend."
   },
   {
     id: "music-row-concrete",
@@ -306,11 +306,11 @@ export const ACCOUNTS = [
   {
     id: "sunshine-state-grading",
     name: "Sunshine State Grading",
-    city: "Jacksonville",
+    city: "Tampa",
     state: "FL",
     region: "Southeast",
-    lat: 30.3322,
-    lng: -81.6557,
+    lat: 27.9506,
+    lng: -82.4572,
     fleetSize: 25,
     equipment: {
       excavators: 9,
@@ -370,7 +370,7 @@ export const ACCOUNTS = [
     pmCompliancePct: 55,
     daysSinceVisit: 68,
     riskTier: "high",
-    note: "Biggest wallet in the territory with the most open tickets; two crews are down on excavators waiting on parts."
+    note: "Largest annual parts spend in the territory with the most open tickets; two crews are down on excavators waiting on parts."
   },
   {
     id: "alamo-city-earthmoving",

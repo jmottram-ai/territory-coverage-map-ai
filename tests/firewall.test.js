@@ -19,6 +19,10 @@ const FORBIDDEN = [
   new RegExp(j("central ", "power"), "i"),
   new RegExp(j("kt", "su"), "i"),
   new RegExp(j("sales ", "map ", "tool"), "i"),
+  new RegExp(j("jackson", "ville"), "i"),
+  new RegExp(j("northeast ", "florida"), "i"),
+  new RegExp(j("\\bh", "vac\\b"), "i"),
+  new RegExp(j("\\bm", "ep\\b"), "i"),
 ];
 
 const ROOT = new URL("..", import.meta.url).pathname;

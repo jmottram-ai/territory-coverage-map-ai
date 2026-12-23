@@ -187,6 +187,7 @@ test("live helpers: extractJson, mergeLiveBrief robustness, prompt contains only
   const { prompt, redactionCount } = buildLivePrompt(ENRICHED, base, "reach me at a@b.co");
   assert.equal(redactionCount, 1);
   assert.ok(!prompt.includes("a@b.co"));
+  assert.match(prompt, /Annual Parts Spend/);
   assert.equal(buildProviderRequest("openai", "k", "m", "p").url, "https://api.openai.com/v1/chat/completions");
 });
 

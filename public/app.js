@@ -1,5 +1,6 @@
 import { filterAccounts, summarize, REGIONS, EQUIPMENT } from "/filters.js";
 import { project } from "/projection.js";
+import { buildFleetProfile, triageTicketsUrl } from "/fleet.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -27,7 +28,8 @@ const GAP_STOPS = [[56, 189, 248], [168, 85, 247], [244, 63, 94]];
 const TIX_STOPS = [[134, 239, 172], [250, 204, 21], [249, 115, 22], [220, 38, 38]];
 
 const state = { all: [], map: null, filters: { region: "all", risk: "all", equipment: "all", search: "" }, metric: "risk",
-  selectedId: null, sort: { key: "priorityScore", dir: -1 }, mode: "demo", maxGap: 1, maxTix: 12, minGap: 0 };
+  selectedId: null, sort: { key: "priorityScore", dir: -1 }, mode: "demo", maxGap: 1, maxTix: 12, minGap: 0,
+  fleetOpen: false, fleetReturnFocus: null };
 
 const COLS = [
   { key: "priorityScore", label: "Priority", fmt: (a) => '<span class="pri">' + a.priorityScore.toFixed(0) + "</span>" },
@@ -116,9 +118,21 @@ function bind() {
     showTip(state.all.find((a) => a.id === p.dataset.id), e);
   });
   pins.addEventListener("pointerleave", hideTip);
+  $("fleet-close").onclick = () => closeFleetDrawer();
+  $("fleet-backdrop").onclick = () => closeFleetDrawer();
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.fleetOpen) {
+      e.preventDefault();
+      closeFleetDrawer();
+    }
+  });
 }
 
-function select(id) { state.selectedId = id; renderMap(); renderTable(); renderPanel(); }
+function select(id) {
+  if (state.fleetOpen && id !== state.selectedId) closeFleetDrawer();
+  state.selectedId = id;
+  renderMap(); renderTable(); renderPanel();
+}
 
 function render() {
   const list = visible();
@@ -189,20 +203,81 @@ function renderPanel() {
   const mixLegend = EQUIPMENT.map((e) => '<span><span style="color:' + EQ_COLORS[e.key] + '">●</span> ' + e.label + " <b>" + a.equipment[e.key] + "</b></span>").join("");
   const signals = signalList(a).map((s) => "<li>" + esc(s) + "</li>").join("");
   const inScope = visible().some((x) => x.id === a.id);
+  const ticketsHref = triageTicketsUrl(a);
   $("panel").innerHTML =
     '<div><span class="risk ' + a.riskTier + '">' + a.riskTier + " risk · score " + a.riskScore.toFixed(0) + '</span><div class="pname" style="margin-top:8px">' + esc(a.name) + '</div><div class="ploc">' + esc(a.city + ", " + a.state + " · " + a.region) + "</div></div>" +
     '<div class="pmetrics">' +
-      m("Annual parts wallet", usd(a.partsWallet)) + m("Parts Opportunity", usd(a.walletGap)) +
-      m("12-mo upside", usd(a.upside)) + m("Fleet size", a.fleetSize + " units") +
-      m("Open tickets", a.openTickets) + m("PM compliance", a.pmCompliancePct + "%") + "</div>" +
+      m("Annual Parts Spend", usd(a.partsWallet)) + m("Parts Opportunity", usd(a.walletGap)) +
+      m("12-mo upside", usd(a.upside)) +
+      '<button type="button" class="m m-action" id="open-fleet" aria-haspopup="dialog" aria-controls="fleet-drawer" aria-expanded="' + (state.fleetOpen ? "true" : "false") + '"><div class="l">Fleet size</div><div class="v">' + a.fleetSize + ' units</div><div class="hint-inline">View roster</div></button>' +
+      '<a class="m m-action m-ext" id="open-tickets" href="' + esc(ticketsHref) + '" target="_blank" rel="noopener noreferrer"><div class="l">Open tickets</div><div class="v">' + a.openTickets + ' <span class="ext" aria-hidden="true">↗</span></div><div class="hint-inline">Open in triage</div></a>' +
+      m("PM compliance", a.pmCompliancePct + "%") + "</div>" +
     '<div><h3>Parts capture ' + a.partsCapturePct + "% → target " + a.targetCapturePct + '%</h3><div class="bar-track"><div class="bar-fill" style="width:' + a.partsCapturePct + '%"></div><div class="bar-target" style="left:' + a.targetCapturePct + '%"></div></div></div>' +
     '<div><h3>Equipment mix</h3><div class="mix">' + mix + '</div><div class="mixlegend">' + mixLegend + "</div></div>" +
     '<div><h3>Risk signals · last visit ' + a.daysSinceVisit + " days ago</h3><ul class=\"signals\">" + signals + "</ul></div>" +
     '<div class="pnote">' + esc(a.note) + "</div>" +
     '<button type="button" class="primary" id="analyze-one"' + (inScope ? "" : " disabled") + ">Analyze this account in the brief</button>";
   $("analyze-one").onclick = () => { runBrief(a.id); $("advisor").scrollIntoView({ behavior: "smooth", block: "start" }); };
+  $("open-fleet").onclick = () => openFleetDrawer(a);
+  if (state.fleetOpen) fillFleetDrawer(a);
 }
 const m = (l, v) => '<div class="m"><div class="l">' + l + '</div><div class="v">' + v + "</div></div>";
+
+function openFleetDrawer(account) {
+  state.fleetOpen = true;
+  state.fleetReturnFocus = $("open-fleet");
+  fillFleetDrawer(account);
+  $("fleet-drawer").hidden = false;
+  document.body.classList.add("drawer-open");
+  const btn = $("open-fleet");
+  if (btn) btn.setAttribute("aria-expanded", "true");
+  $("fleet-close").focus();
+}
+
+function closeFleetDrawer() {
+  if (!state.fleetOpen && $("fleet-drawer").hidden) return;
+  state.fleetOpen = false;
+  $("fleet-drawer").hidden = true;
+  document.body.classList.remove("drawer-open");
+  const btn = $("open-fleet");
+  if (btn) btn.setAttribute("aria-expanded", "false");
+  const back = state.fleetReturnFocus;
+  state.fleetReturnFocus = null;
+  if (back && document.contains(back)) back.focus();
+}
+
+function fillFleetDrawer(account) {
+  const profile = buildFleetProfile(account);
+  $("fleet-title").textContent = account.name + " · " + account.city + ", " + account.state;
+  const rec = profile.publicRecord;
+  const permits = rec.permits.map((p) => "<li><b>" + esc(p.name) + "</b><span>" + esc(p.agency + " · " + p.status + " · " + p.year) + "</span></li>").join("");
+  const bids = rec.bids.map((b) => "<li><b>" + esc(b.name) + "</b><span>" + esc(b.agency + " · " + b.status + " · " + b.year) + "</span></li>").join("");
+  const notes = rec.complianceNotes.map((n) => "<li>" + esc(n) + "</li>").join("");
+  const units = profile.roster.map((u) => {
+    const gpsClass = u.gps.live ? "gps live" : "gps exception";
+    const pin = u.gps.lat == null
+      ? '<div class="pin-preview muted">No pin · ' + esc(u.gps.preview) + "</div>"
+      : '<div class="pin-preview"><span class="pin-dot" aria-hidden="true"></span><span>' + esc(u.gps.preview) + "</span></div>";
+    return '<article class="unit">' +
+      '<div class="unit-top"><div><div class="unit-id">' + esc(u.unitId) + '</div><div class="unit-name">' + esc(u.make + " " + u.model) + '</div></div>' +
+      '<span class="' + gpsClass + '">' + esc(u.gps.label) + "</span></div>" +
+      '<div class="unit-meta">' + esc(u.categoryLabel) + " · " + u.year + " · " + u.ageYears + " yr · " + u.hours.toLocaleString("en-US") + " hr</div>" +
+      pin + "</article>";
+  }).join("");
+  $("fleet-body").innerHTML =
+    '<p class="synth-banner">' + esc(profile.disclaimer) + "</p>" +
+    '<div class="fleet-summary"><div><div class="l">Units</div><div class="v">' + profile.fleetSize + '</div></div>' +
+    '<div><div class="l">Live GPS</div><div class="v">' + profile.liveCount + '</div></div>' +
+    '<div><div class="l">Field exceptions</div><div class="v">' + profile.exceptionCount + "</div></div></div>" +
+    '<section class="drawer-sec"><h3>Simulated public record on file</h3>' +
+    '<dl class="record-grid"><div><dt>USDOT</dt><dd>' + esc(rec.usdot) + "</dd></div>" +
+    "<div><dt>FMCSA profile</dt><dd>" + esc(rec.fmcsaProfileId) + "</dd></div>" +
+    "<div><dt>Safety rating</dt><dd>" + esc(rec.safetyRating) + "</dd></div></dl>" +
+    "<h4>Public permits</h4><ul class=\"record-list\">" + permits + "</ul>" +
+    "<h4>Municipal bids</h4><ul class=\"record-list\">" + bids + "</ul>" +
+    "<h4>Safety &amp; compliance notes</h4><ul class=\"record-notes\">" + notes + "</ul></section>" +
+    '<section class="drawer-sec"><h3>Synthetic equipment roster</h3><div class="unit-list">' + units + "</div></section>";
+}
 function signalList(a) {
   const s = [];
   if (a.partsCapturePct < 60) s.push("Parts capture " + a.partsCapturePct + "% (" + usd(a.walletGap) + " Parts Opportunity)");
