@@ -19,10 +19,31 @@ import { filterAccounts, summarize, REGIONS, RISK_TIERS, EQUIPMENT } from "../pu
 export const MAX_BODY_BYTES = 20000;
 export const MAX_FOCUS_CHARS = 500;
 
+
+const HSTS_HEADER = "max-age=31536000; includeSubDomains";
+
+const SITEMAP_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://map.jmottram-ai.com/</loc>
+  </url>
+</urlset>
+`;
+
+const ROBOTS_TXT = `User-agent: *
+Allow: /
+Sitemap: https://map.jmottram-ai.com/sitemap.xml
+`;
+
+function isLocalhost(hostname) {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+}
+
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
   "cache-control": "no-store",
+  "strict-transport-security": HSTS_HEADER,
 };
 
 function json(data, status = 200) {
@@ -128,6 +149,33 @@ export async function handleAnalyze(request, fetchImpl) {
 
 export async function handleRequest(request, env, fetchImpl) {
   const url = new URL(request.url);
+  if (url.protocol === "http:" && !isLocalhost(url.hostname)) {
+    const target = new URL(request.url);
+    target.protocol = "https:";
+    return Response.redirect(target.toString(), 301);
+  }
+  if (url.pathname === "/sitemap.xml" && (request.method === "GET" || request.method === "HEAD")) {
+    return new Response(request.method === "HEAD" ? null : SITEMAP_XML, {
+      status: 200,
+      headers: {
+        "content-type": "application/xml; charset=utf-8",
+        "cache-control": "public, max-age=3600",
+        "strict-transport-security": HSTS_HEADER,
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }
+  if (url.pathname === "/robots.txt" && (request.method === "GET" || request.method === "HEAD")) {
+    return new Response(request.method === "HEAD" ? null : ROBOTS_TXT, {
+      status: 200,
+      headers: {
+        "content-type": "text/plain; charset=utf-8",
+        "cache-control": "public, max-age=3600",
+        "strict-transport-security": HSTS_HEADER,
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }
   if (url.pathname === "/api/health" && request.method === "GET")
     return json({ ok: true, service: "territory-coverage-map-ai", defaultMode: "demo", accounts: ENRICHED.length });
   if (url.pathname === "/api/accounts") {
