@@ -195,3 +195,24 @@ test("handleAnalyze is directly callable and sets security headers", async () =>
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.equal(res.headers.get("cache-control"), "no-store");
 });
+
+test("HTTP requests redirect to HTTPS with 301 except localhost", async () => {
+  const res = await handleRequest(new Request("http://map.jmottram-ai.com/"));
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get("location"), "https://map.jmottram-ai.com/");
+  const local = await handleRequest(new Request("http://localhost:8787/api/health"));
+  assert.equal(local.status, 200);
+});
+
+test("GET /sitemap.xml and /robots.txt return 200 with HSTS", async () => {
+  const sm = await get("/sitemap.xml");
+  assert.equal(sm.status, 200);
+  assert.match(sm.headers.get("content-type"), /application\/xml/);
+  assert.match(sm.headers.get("strict-transport-security"), /max-age=31536000/);
+  assert.match(await sm.text(), /https:\/\/map\.jmottram-ai\.com\//);
+
+  const rb = await get("/robots.txt");
+  assert.equal(rb.status, 200);
+  assert.match(rb.headers.get("content-type"), /text\/plain/);
+  assert.match(await rb.text(), /Sitemap: https:\/\/map\.jmottram-ai\.com\/sitemap\.xml/);
+});

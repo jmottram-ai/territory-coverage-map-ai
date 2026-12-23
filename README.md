@@ -1,7 +1,5 @@
 # Territory & Aftermarket Coverage Map AI
 
-[![CI](https://github.com/jmottram-ai/territory-coverage-map-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/jmottram-ai/territory-coverage-map-ai/actions/workflows/ci.yml)
-
 **Live demo: <https://map.jmottram-ai.com>**
 
 An interactive coverage map for a heavy-equipment **parts & service territory**. See which accounts are leaking parts spend, falling behind on preventive maintenance, piling up service tickets, or going too long without a rep visit. Then let the AI advisor turn the slice you are looking at into a **prioritized call plan with a weekly field route**.
@@ -96,7 +94,7 @@ npm run deploy      # wrangler deploy (needs your own Cloudflare login)
 npm run build:map   # optional: regenerate public/us-map.json from us-atlas
 ~~~
 
-Needs Node 20+ (CI runs Node 22). The tests cover the dataset schema and bounds, scoring and prioritization math, the filters and KPI roll-ups, the PII scrubber, every Worker API route including error handling, the BYOK request/response path with a mocked provider, a geometry check that **every pin projects inside its own state**, and a firewall test asserting the repo contains no employer terms.
+Needs Node 20+. The tests cover the dataset schema and bounds, scoring and prioritization math, the filters and KPI roll-ups, the PII scrubber, every Worker API route including error handling, the BYOK request/response path with a mocked provider, a geometry check that **every pin projects inside its own state**, and a firewall test asserting the repo contains no employer terms.
 
 ## Project layout
 
