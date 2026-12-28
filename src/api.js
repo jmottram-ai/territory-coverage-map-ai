@@ -165,6 +165,24 @@ function decorateResponse(res, url, isMainPage = false) {
 
 export async function handleRequest(request, env, fetchImpl) {
   const url = new URL(request.url);
+  // crm.jmottram-ai.com is a legacy hostname: permanently redirect to the CRM view on map.jmottram-ai.com,
+  // preserving ?account= so deep links keep working.
+  if (url.hostname === "crm.jmottram-ai.com" && (request.method === "GET" || request.method === "HEAD")) {
+    const target = new URL("https://map.jmottram-ai.com/");
+    target.searchParams.set("view", "crm");
+    const account = url.searchParams.get("account");
+    if (account) target.searchParams.set("account", account);
+    return new Response(null, {
+      status: 301,
+      headers: {
+        location: target.toString(),
+        "cache-control": "public, max-age=3600",
+        "strict-transport-security": HSTS_HEADER,
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+      },
+    });
+  }
   if (url.protocol === "http:" && !isLocalhost(url.hostname)) {
     const target = new URL(request.url);
     target.protocol = "https:";
