@@ -117,7 +117,7 @@ export function localityFor(city, state) {
 }
 
 const STREETS = [
-  "Industrial Pkwy", "Commerce Loop", "Quarry Rd", "Freight Way", "Foundry Blvd", "Haulage Ave", "Equipment Dr", "Service Rd",
+  "Industrial Pkwy", "Commerce Loop", "Quarry Rd", "Freight Way", "Maple Ridge Blvd", "Haulage Ave", "Equipment Dr", "Service Rd",
 ];
 
 // Reference demo date: Dec 28, 2026
