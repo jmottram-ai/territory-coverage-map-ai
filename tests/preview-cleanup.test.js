@@ -77,9 +77,9 @@ test("suite coverage label is derived from the data and matches header, scorecar
   assert.doesNotMatch(HTML, /26 accounts · 4 regions/);
   assert.ok(README.includes(label), "README missing derived label");
   const og = HTML.match(/property="og:description" content="([^"]+)"/)[1];
-  assert.ok(og.includes("26 accounts + 4 new prospects across 6 branches"), og);
-  assert.match(HTML, /<title>Field Sales: Territory Map &amp; CRM/);
-  assert.match(HTML, /property="og:title" content="Field Sales: Territory Map &amp; CRM/);
+  assert.ok(og.includes("territory coverage map") && og.length <= 155, og);
+  assert.match(HTML, /<title>Field Sales App for Equipment Dealers \| Jason Mottram<\/title>/);
+  assert.match(HTML, /property="og:title" content="Field Sales App for Equipment Dealers \| Jason Mottram"/);
 });
 
 test("seed quotes contain no test or preview leftovers", () => {

@@ -41,7 +41,7 @@ function isLocalhost(hostname) {
 
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
-  "referrer-policy": "no-referrer",
+  "referrer-policy": "strict-origin-when-cross-origin",
   "cache-control": "no-store",
   "strict-transport-security": HSTS_HEADER,
 };
@@ -147,48 +147,113 @@ export async function handleAnalyze(request, fetchImpl) {
   }
 }
 
+export function isWorkersDevHost(hostname) {
+  return hostname.toLowerCase().endsWith(".workers.dev");
+}
+
+const FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0F2547"/><circle cx="16" cy="14" r="6" fill="none" stroke="#2563EB" stroke-width="3"/><path d="M16 28l-7-9h14z" fill="#38bdf8"/></svg>';
+
+function decorateResponse(res, url, isMainPage = false) {
+  if (!isWorkersDevHost(url.hostname)) return res;
+  const headers = new Headers(res.headers);
+  headers.set("x-robots-tag", "noindex, follow");
+  if (isMainPage) {
+    headers.set("link", '<https://map.jmottram-ai.com/>; rel="canonical"');
+  }
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export async function handleRequest(request, env, fetchImpl) {
   const url = new URL(request.url);
   if (url.protocol === "http:" && !isLocalhost(url.hostname)) {
     const target = new URL(request.url);
     target.protocol = "https:";
-    return Response.redirect(target.toString(), 301);
+    return decorateResponse(
+      new Response(null, {
+        status: 301,
+        headers: {
+          location: target.toString(),
+          "strict-transport-security": HSTS_HEADER,
+          "x-content-type-options": "nosniff",
+        },
+      }),
+      url
+    );
+  }
+  if (url.pathname === "/index.html" && (request.method === "GET" || request.method === "HEAD")) {
+    return decorateResponse(
+      new Response(null, {
+        status: 301,
+        headers: {
+          location: "/",
+          "cache-control": "public, max-age=3600",
+          "strict-transport-security": HSTS_HEADER,
+          "x-content-type-options": "nosniff",
+          "referrer-policy": "strict-origin-when-cross-origin",
+        },
+      }),
+      url,
+      true
+    );
+  }
+  if (url.pathname === "/favicon.ico" && (request.method === "GET" || request.method === "HEAD")) {
+    return decorateResponse(
+      new Response(request.method === "HEAD" ? null : FAVICON_SVG, {
+        status: 200,
+        headers: {
+          "content-type": "image/svg+xml; charset=utf-8",
+          "cache-control": "public, max-age=86400",
+          "strict-transport-security": HSTS_HEADER,
+          "x-content-type-options": "nosniff",
+        },
+      }),
+      url
+    );
   }
   if (url.pathname === "/sitemap.xml" && (request.method === "GET" || request.method === "HEAD")) {
-    return new Response(request.method === "HEAD" ? null : SITEMAP_XML, {
-      status: 200,
-      headers: {
-        "content-type": "application/xml; charset=utf-8",
-        "cache-control": "public, max-age=3600",
-        "strict-transport-security": HSTS_HEADER,
-        "x-content-type-options": "nosniff",
-      },
-    });
+    return decorateResponse(
+      new Response(request.method === "HEAD" ? null : SITEMAP_XML, {
+        status: 200,
+        headers: {
+          "content-type": "application/xml; charset=utf-8",
+          "cache-control": "public, max-age=3600",
+          "strict-transport-security": HSTS_HEADER,
+          "x-content-type-options": "nosniff",
+        },
+      }),
+      url
+    );
   }
   if (url.pathname === "/robots.txt" && (request.method === "GET" || request.method === "HEAD")) {
-    return new Response(request.method === "HEAD" ? null : ROBOTS_TXT, {
-      status: 200,
-      headers: {
-        "content-type": "text/plain; charset=utf-8",
-        "cache-control": "public, max-age=3600",
-        "strict-transport-security": HSTS_HEADER,
-        "x-content-type-options": "nosniff",
-      },
-    });
+    return decorateResponse(
+      new Response(request.method === "HEAD" ? null : ROBOTS_TXT, {
+        status: 200,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "public, max-age=3600",
+          "strict-transport-security": HSTS_HEADER,
+          "x-content-type-options": "nosniff",
+        },
+      }),
+      url
+    );
   }
   if (url.pathname === "/api/health" && request.method === "GET")
-    return json({ ok: true, service: "territory-coverage-map-ai", defaultMode: "demo", accounts: ENRICHED.length });
+    return decorateResponse(json({ ok: true, service: "territory-coverage-map-ai", defaultMode: "demo", accounts: ENRICHED.length }), url);
   if (url.pathname === "/api/accounts") {
-    if (request.method !== "GET") return fail("method_not_allowed", "Use GET.", 405);
-    return handleAccounts(url);
+    if (request.method !== "GET") return decorateResponse(fail("method_not_allowed", "Use GET.", 405), url);
+    return decorateResponse(handleAccounts(url), url);
   }
   if (url.pathname === "/api/analyze") {
-    if (request.method !== "POST") return fail("method_not_allowed", "Use POST.", 405);
-    return handleAnalyze(request, fetchImpl);
+    if (request.method !== "POST") return decorateResponse(fail("method_not_allowed", "Use POST.", 405), url);
+    return decorateResponse(await handleAnalyze(request, fetchImpl), url);
   }
-  if (url.pathname.startsWith("/api/")) return fail("not_found", "Not found.", 404);
-  if (env && env.ASSETS) return env.ASSETS.fetch(request);
-  return fail("not_found", "Not found.", 404);
+  if (url.pathname.startsWith("/api/")) return decorateResponse(fail("not_found", "Not found.", 404), url);
+  if (env && env.ASSETS) {
+    const assetRes = await env.ASSETS.fetch(request);
+    return decorateResponse(assetRes, url, url.pathname === "/");
+  }
+  return decorateResponse(fail("not_found", "Not found.", 404), url);
 }
 
 export default {
