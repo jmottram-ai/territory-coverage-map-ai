@@ -41,7 +41,7 @@ test("view routing parses ?view= values and builds clean URLs with ?account=", (
   assert.equal(buildAppUrl({ view: "crm" }), "/?view=crm");
   assert.equal(buildAppUrl({ view: "crm", accountId: "lone-star-pipeline" }), "/?view=crm&account=lone-star-pipeline");
   assert.equal(buildAppUrl({ view: "routes", accountId: "heartland-earthworks" }), "/?view=routes&account=heartland-earthworks");
-  assert.deepEqual(VIEWS, ["coverage", "crm", "routes", "scorecard"]);
+  assert.deepEqual(VIEWS, ["coverage", "crm", "routes", "followups", "scorecard"]);
 });
 
 test("role switcher enforces Inside Sales (quotes only) vs Field Sales Rep permissions", () => {
@@ -186,7 +186,7 @@ test("CSV and JSON customer uploads parse cleanly into CRM accounts", () => {
   assert.equal(fromJson[0].ytdRevenue, 410000);
 });
 
-test("HTML shell exposes Field Sales branding, 4 tabs, role switcher, and keeps beacon & CSP safety", () => {
+test("HTML shell exposes Field Sales branding, 5 tabs, role switcher, and keeps beacon & CSP safety", () => {
   assert.match(HTML, /Field Sales: Territory Map &amp; CRM/);
   assert.match(HTML, /id="tab-coverage"/);
   assert.match(HTML, /id="tab-crm"/);

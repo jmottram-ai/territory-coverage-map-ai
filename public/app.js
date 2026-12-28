@@ -2,6 +2,7 @@ import { filterAccounts, summarize, REGIONS, EQUIPMENT } from "/filters.js";
 import { project } from "/projection.js";
 import { buildFleetProfile, triageTicketsUrl, openBreakdownLabel, requestedAccountId } from "/fleet.js";
 import { initFieldSalesSuite } from "/field-sales-ui.js";
+import { fitViewBox, viewBoxString } from "/briefing.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -28,6 +29,7 @@ function ramp(stops, t) {
 const GAP_STOPS = [[56, 189, 248], [168, 85, 247], [244, 63, 94]];
 const TIX_STOPS = [[134, 239, 172], [250, 204, 21], [249, 115, 22], [220, 38, 38]];
 
+let suite = null;
 const state = { all: [], map: null, filters: { region: "all", risk: "all", equipment: "all", search: "" }, metric: "risk",
   selectedId: null, sort: { key: "priorityScore", dir: -1 }, mode: "demo", maxGap: 1, maxTix: 12, minGap: 0,
   fleetOpen: false, fleetReturnFocus: null };
@@ -69,7 +71,7 @@ async function init() {
   buildStaticMap();
   bind();
   render();
-  initFieldSalesSuite({
+  suite = initFieldSalesSuite({
     baseAccounts: state.all,
     mapData: state.map,
     initialAccountId: state.focusRequested ? state.selectedId : null,
@@ -129,7 +131,7 @@ function bind() {
   };
   $("tbody").onclick = (e) => { const tr = e.target.closest("tr"); if (tr) select(tr.dataset.id); };
   const pins = $("map");
-  pins.addEventListener("click", (e) => { const p = e.target.closest(".pin"); if (p) select(p.dataset.id); });
+  pins.addEventListener("click", (e) => { const p = e.target.closest(".pin"); if (p) { select(p.dataset.id); suite?.openBriefing(p.dataset.id); } });
   pins.addEventListener("pointermove", (e) => {
     const p = e.target.closest(".pin");
     if (!p) return hideTip();
@@ -169,22 +171,78 @@ function renderKpis(list) {
     card("k-pm", "Avg PM compliance", k.avgPmCompliance + "%", "scheduled maintenance on time");
 }
 
+// SVG units that render as roughly `px` screen pixels at the current zoom.
+function markerUnits(vb, px = 8) {
+  const cw = $("map").clientWidth || 975;
+  return px * (vb ? vb.w : 975) / cw;
+}
+
+function shortName(name) {
+  return name.length > 26 ? name.slice(0, 25) + "…" : name;
+}
+
 function renderMap() {
   const list = visible(), ids = new Set(list.map((a) => a.id));
+  const region = state.filters.region;
+  const zoomed = region !== "all" && list.length > 0;
   document.querySelectorAll(".state").forEach((el) => {
     const r = STATE_REGION[el.dataset.st];
-    el.classList.toggle("dim", state.filters.region !== "all" && r !== state.filters.region);
+    el.classList.toggle("dim", region !== "all" && r !== region);
   });
-  const ghosts = state.all.filter((a) => !ids.has(a.id)).map((a) => { const [x, y] = project(a.lat, a.lng); return '<circle class="ghost-pin" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.5"/>'; }).join("");
+  // Region selected: fit the viewBox tightly around every customer location in that region.
+  const vb = zoomed ? fitViewBox(list.map((a) => project(a.lat, a.lng)), { pad: 70, minSpan: 170 }) : null;
+  const k = vb ? vb.w / 975 : 1;
+  $("map").setAttribute("viewBox", vb ? viewBoxString(vb) : "0 0 975 610");
+  $("map").classList.toggle("zoomed", Boolean(vb));
+
+  const ghosts = state.all.filter((a) => !ids.has(a.id)).map((a) => { const [x, y] = project(a.lat, a.lng); return '<circle class="ghost-pin" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (3.5 * k).toFixed(2) + '"/>'; }).join("");
   const pins = [...list].sort((a, b) => b.walletGap - a.walletGap).map((a) => {
     const [x, y] = project(a.lat, a.lng);
-    return '<circle class="pin' + (a.id === state.selectedId ? " selected" : "") + '" data-id="' + esc(a.id) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + radiusFor(a).toFixed(1) + '" fill="' + colorFor(a) + '"><title>' + esc(a.name) + "</title></circle>";
+    // Zoomed: every customer is an equal, individually labeled marker (no "major dots" hiding smaller accounts).
+    const r = vb ? markerUnits(vb) : radiusFor(a);
+    return '<circle class="pin' + (a.id === state.selectedId ? " selected" : "") + (vb ? " region-pin" : "") + '" data-id="' + esc(a.id) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(2) + '" fill="' + colorFor(a) + '"><title>' + esc(a.name) + "</title></circle>";
   }).join("");
+  let labels = "";
+  if (vb) {
+    // Labels must not cover other customer markers either.
+    const markerBoxes = list.map((a) => { const [mx, my] = project(a.lat, a.lng); const m = markerUnits(vb) * 1.3; return [mx - m, my - m, mx + m, my + m]; });
+    const placed = [...markerBoxes];
+    const fs = markerUnits(vb, 12.5);
+    labels = [...list].sort((a, b) => a.lat - b.lat ? b.lat - a.lat : 0).map((a) => {
+      const [x, y] = project(a.lat, a.lng);
+      // Phones: city labels keep every customer identifiable without labels colliding.
+      const text = ($("map").clientWidth || 975) < 560 ? a.city + ", " + a.state : shortName(a.name);
+      const w = text.length * fs * 0.56;
+      const rr = markerUnits(vb);
+      // Try right, left, above, below; pick the first that does not overlap an earlier label.
+      const cands = [
+        { x: x + rr + 4, y: y + fs * 0.35, anchor: "start", box: [x + rr + 4, y - fs * 0.6, x + rr + 4 + w, y + fs * 0.6] },
+        { x: x - rr - 4, y: y + fs * 0.35, anchor: "end", box: [x - rr - 4 - w, y - fs * 0.6, x - rr - 4, y + fs * 0.6] },
+        { x, y: y - rr - 6, anchor: "middle", box: [x - w / 2, y - rr - 6 - fs, x + w / 2, y - rr - 4] },
+        { x, y: y + rr + fs + 2, anchor: "middle", box: [x - w / 2, y + rr + 2, x + w / 2, y + rr + fs + 4] },
+      ];
+      const hit = (b) => placed.some((p) => !(b[2] < p[0] || b[0] > p[2] || b[3] < p[1] || b[1] > p[3]));
+      const inside = (b) => b[0] >= vb.x + 4 && b[2] <= vb.x + vb.w - 4;
+      const c = cands.find((c) => inside(c.box) && !hit(c.box)) || cands.find((c) => inside(c.box)) || cands[0];
+      placed.push(c.box);
+      return '<text class="cust-label' + (a.id === state.selectedId ? " selected" : "") + '" x="' + c.x.toFixed(1) + '" y="' + c.y.toFixed(1) + '" text-anchor="' + c.anchor + '" font-size="' + fs.toFixed(2) + '">' + esc(text) + "</text>";
+    }).join("");
+  }
   const sel = state.all.find((a) => a.id === state.selectedId);
   let ring = "";
-  if (sel && ids.has(sel.id)) { const [x, y] = project(sel.lat, sel.lng); ring = '<circle class="ring" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (radiusFor(sel) + 5).toFixed(1) + '"/>'; }
-  $("pins").innerHTML = ghosts + pins + ring;
+  if (sel && ids.has(sel.id)) { const [x, y] = project(sel.lat, sel.lng); const base = vb ? markerUnits(vb) : radiusFor(sel); ring = '<circle class="ring" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (base + (vb ? markerUnits(vb, 5) : 5)).toFixed(2) + '"/>'; }
+  $("pins").innerHTML = ghosts + pins + ring + labels;
   $("map-empty").hidden = list.length > 0;
+
+  const bar = $("coverage-zoom-bar");
+  if (bar) {
+    bar.hidden = region === "all";
+    if (region !== "all") {
+      bar.innerHTML = '<span><b>' + esc(region) + '</b> · ' + list.length + ' customer location' + (list.length === 1 ? "" : "s") + ' shown · tap a marker for the customer briefing</span>' +
+        '<button type="button" class="ghost btn-sm" id="coverage-zoom-reset">Show all regions</button>';
+      $("coverage-zoom-reset").onclick = () => { state.filters.region = "all"; $("f-region").value = "all"; render(); };
+    }
+  }
 }
 
 function renderLegend() {

@@ -72,13 +72,17 @@
         </div>
       </div>
     </div>
-    <nav class="tabbar" id="app-tabs" role="tablist" aria-label="Field Sales views">
-      <button type="button" role="tab" id="tab-coverage" data-view="coverage" aria-selected="true" aria-controls="view-coverage" class="tab-btn active">Coverage</button>
-      <button type="button" role="tab" id="tab-crm" data-view="crm" aria-selected="false" aria-controls="view-crm" class="tab-btn">Accounts &amp; Activity</button>
-      <button type="button" role="tab" id="tab-routes" data-view="routes" aria-selected="false" aria-controls="view-routes" class="tab-btn">Route Planner <span class="tab-pill" id="route-count-pill">0</span></button>
-      <button type="button" role="tab" id="tab-scorecard" data-view="scorecard" aria-selected="false" aria-controls="view-scorecard" class="tab-btn">Scorecard</button>
-    </nav>
   </header>
+
+  <!-- View navigation: sticky under the header on desktop, fixed bottom bar on phones (outside the header so backdrop-filter does not trap it) -->
+  <nav class="tabbar" id="app-tabs" role="tablist" aria-label="Field Sales views">
+    <span class="tabbar-label" aria-hidden="true">Views</span>
+    <button type="button" role="tab" id="tab-coverage" data-view="coverage" aria-selected="true" aria-controls="view-coverage" class="tab-btn active"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z"/><path d="M9 4v13M15 6.5v13"/></svg></span><span class="tab-label tab-label-full">Coverage</span><span class="tab-label tab-label-short">Coverage</span></button>
+    <button type="button" role="tab" id="tab-crm" data-view="crm" aria-selected="false" aria-controls="view-crm" class="tab-btn"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.4.2 4 1.8 4.5 4.3"/></svg></span><span class="tab-label tab-label-full">Accounts &amp; Activity</span><span class="tab-label tab-label-short">Accounts</span></button>
+    <button type="button" role="tab" id="tab-routes" data-view="routes" aria-selected="false" aria-controls="view-routes" class="tab-btn"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="6" r="2.3"/><path d="M8 17c5 0 3-5 6-6.5S15 7 15.8 6.8"/></svg></span><span class="tab-label tab-label-full">Route Planner</span><span class="tab-label tab-label-short">Routes</span> <span class="tab-pill" id="route-count-pill">0</span></button>
+    <button type="button" role="tab" id="tab-followups" data-view="followups" aria-selected="false" aria-controls="view-followups" class="tab-btn"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4M8.5 15l2.2 2.2 4.3-4.4"/></svg></span><span class="tab-label tab-label-full">Follow-ups &amp; Quotes</span><span class="tab-label tab-label-short">Follow-ups</span> <span class="tab-pill" id="followups-count-pill">0</span></button>
+    <button type="button" role="tab" id="tab-scorecard" data-view="scorecard" aria-selected="false" aria-controls="view-scorecard" class="tab-btn"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span class="tab-label tab-label-full">Scorecard <span class="tab-role">Manager</span></span><span class="tab-label tab-label-short">Scorecard</span></button>
+    </nav>
 
   <main>
     <div id="role-banner" class="role-banner" hidden></div>
@@ -120,6 +124,7 @@
             <h2>Coverage Map</h2>
             <div class="legend" id="legend"></div>
           </div>
+          <div class="map-zoom-bar" id="coverage-zoom-bar" hidden></div>
           <div class="map-wrap" id="map-wrap">
             <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of the contiguous United States with account pins"></svg>
             <div id="tooltip" class="tooltip" hidden></div>
@@ -213,6 +218,7 @@
               <div id="crm-tooltip" class="tooltip" hidden></div>
               <div class="map-empty" id="crm-map-empty" hidden>No accounts match these CRM filters.</div>
             </div>
+            <div class="map-zoom-bar" id="crm-zoom-bar" hidden></div>
           </div>
 
           <div class="card crm-list-card">
@@ -234,10 +240,19 @@
         <div class="card map-card">
           <div class="card-head">
             <h2>Multi-Stop Field Route</h2>
-            <span class="hint" id="route-summary-hint">Add stops from Accounts &amp; Activity or below</span>
+            <span class="hint" id="route-summary-hint">Tap any customer dot for its briefing · add stops from Accounts &amp; Activity or the selector</span>
           </div>
           <div class="map-wrap" id="route-map-wrap">
-            <svg id="route-map" viewBox="0 0 975 610" role="img" aria-label="Field route map with ordered stops"></svg>
+            <svg id="route-map" viewBox="0 0 975 610" role="img" aria-label="Field route map with customer locations and ordered stops"></svg>
+          </div>
+          <div class="near-me" id="near-me">
+            <div class="near-me-head">
+              <label>Near me <span class="opt">(simulated location)</span>
+                <select id="near-me-location" aria-label="Simulated rep location"></select>
+              </label>
+              <span class="hint">Tap a nearby account to open its briefing</span>
+            </div>
+            <div class="near-me-list" id="near-me-list"></div>
           </div>
         </div>
 
@@ -245,10 +260,34 @@
       </section>
     </div>
 
-    <!-- TAB 4: SCORECARD -->
+    <!-- TAB 4: FOLLOW-UPS & QUOTES -->
+    <div id="view-followups" class="tab-panel" role="tabpanel" aria-labelledby="tab-followups" hidden>
+      <div id="followups-root" class="scorecard-root" aria-live="polite"></div>
+    </div>
+
+    <!-- TAB 5: SCORECARD (manager view) -->
     <div id="view-scorecard" class="tab-panel" role="tabpanel" aria-labelledby="tab-scorecard" hidden>
       <div id="scorecard-root" class="scorecard-root" aria-live="polite"></div>
     </div>
+
+    <!-- Customer briefing card: side panel on desktop, expandable bottom sheet on mobile (non-modal) -->
+    <aside id="briefing" class="briefing" role="dialog" aria-modal="false" aria-labelledby="briefing-title" hidden>
+      <div class="briefing-grip">
+        <button type="button" class="briefing-handle" id="briefing-expand" aria-label="Expand briefing to full height" aria-expanded="false"><span></span></button>
+      </div>
+      <div class="briefing-head">
+        <div class="briefing-head-text">
+          <p class="drawer-kicker" id="briefing-kicker">Pre-visit briefing</p>
+          <h2 id="briefing-title">Customer</h2>
+          <div class="briefing-loc" id="briefing-loc"></div>
+        </div>
+        <div class="briefing-head-btns">
+          <button type="button" class="drawer-close briefing-expand-btn" id="briefing-expand-2" aria-expanded="false">Expand</button>
+          <button type="button" class="drawer-close" id="briefing-close" aria-label="Close customer briefing">Close</button>
+        </div>
+      </div>
+      <div class="briefing-body" id="briefing-body"></div>
+    </aside>
 
     <!-- Fleet & Public Account Profile Drawer (Coverage tab) -->
     <div id="fleet-drawer" class="drawer" hidden>

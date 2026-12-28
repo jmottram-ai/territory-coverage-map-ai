@@ -2,7 +2,7 @@
 // Pure ES module shared by the browser UI and Node unit tests.
 // 100% synthetic demo data; zero employer or proprietary pricing/margin formulas.
 
-export const VIEWS = ["coverage", "crm", "routes", "scorecard"];
+export const VIEWS = ["coverage", "crm", "routes", "followups", "scorecard"];
 
 export const ROLES = {
   field: {

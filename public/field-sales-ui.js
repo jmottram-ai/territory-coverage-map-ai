@@ -28,6 +28,17 @@ import {
   canLogFieldActivity,
   canCloseQuote,
 } from "/crm.js";
+import {
+  buildCustomerSnapshot,
+  buildTalkingPoints,
+  fitViewBox,
+  viewBoxString,
+  computeManagerScorecard,
+  nearestAccounts,
+  SIMULATED_LOCATIONS,
+  daysBetween,
+  DEMO_TODAY_ISO,
+} from "/briefing.js";
 
 const STORAGE_KEY = "field_sales_crm_v1";
 const $ = (id) => document.getElementById(id);
@@ -65,8 +76,11 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   if (suiteCountEl) suiteCountEl.textContent = coverageLabel;
 
   const saved = loadStorage();
+  const hasExplicitView = new URLSearchParams(location.search).has("view");
+  const savedRole = saved?.role === "inside" ? "inside" : "field";
   const crm = {
-    view: parseView(location.search),
+    // Inside Sales lands on Follow-ups & Quotes unless the link names a view.
+    view: !hasExplicitView && savedRole === "inside" ? "followups" : parseView(location.search),
     role: saved?.role === "inside" ? "inside" : "field",
     statusFilter: "all",
     branchFilter: "all",
@@ -79,6 +93,11 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     activities: Array.isArray(saved?.activities) ? saved.activities : buildSeedActivities(defaultAccounts),
     routeIds: Array.isArray(saved?.routeIds) ? saved.routeIds : [],
     feedback: "",
+    briefingId: null,
+    briefingExpanded: false,
+    nearMeId: "houston",
+    followUpFilter: "all",
+    quoteFilter: "all",
   };
 
   function allCrmAccounts() {
@@ -159,8 +178,13 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   function setRole(role) {
     crm.role = role === "inside" ? "inside" : "field";
     persist();
+    if (crm.role === "inside") {
+      setView("followups");
+      return;
+    }
     renderRoleControls();
     renderCrmPanel();
+    renderFollowUpsView();
   }
 
   function renderRoleControls() {
@@ -300,6 +324,30 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
 
     layer.innerHTML = ghosts + pins + ring;
     $("crm-map-empty").hidden = list.length > 0;
+    applyCrmBranchZoom(list);
+  }
+
+  function applyCrmBranchZoom(list) {
+    const svg = $("crm-map");
+    const bar = $("crm-zoom-bar");
+    if (!svg) return;
+    const zoomed = crm.branchFilter !== "all" && list.length > 0;
+    const vb = zoomed ? fitViewBox(list.map((a) => project(a.lat, a.lng)), { pad: 46, minSpan: 150 }) : null;
+    svg.setAttribute("viewBox", vb ? viewBoxString(vb) : "0 0 975 610");
+    const k = vb ? vb.w / 975 : 1;
+    svg.querySelectorAll("#crm-pins circle").forEach((c) => {
+      if (!c.dataset.r0) c.dataset.r0 = c.getAttribute("r");
+      c.setAttribute("r", (Number(c.dataset.r0) * Math.max(0.45, k)).toFixed(2));
+    });
+    svg.querySelectorAll(".route-stop-lbl").forEach((t) => t.setAttribute("font-size", (11 * Math.max(0.5, k)).toFixed(2)));
+    if (bar) {
+      bar.hidden = !zoomed;
+      if (zoomed) {
+        bar.innerHTML =
+          '<span><b>' + esc(crm.branchFilter) + '</b> · ' + list.length + ' customer location' + (list.length === 1 ? "" : "s") + ' · tap a pin for the customer card</span>' +
+          '<button type="button" class="ghost btn-sm" data-clear-branch>Show all branches</button>';
+      }
+    }
   }
 
   function renderCrmList() {
@@ -677,6 +725,12 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     return crm.routeIds.map((id) => mapById.get(id)).filter(Boolean);
   }
 
+  // SVG units that render as about `px` screen pixels on the route map.
+  function routeDotUnits(px) {
+    const cw = $("route-map")?.clientWidth || 975;
+    return (px * 975) / cw;
+  }
+
   function renderRouteView() {
     const stops = resolveRouteStops();
     const totalMiles = routeDistanceMiles(stops);
@@ -684,7 +738,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     if (hint) {
       hint.textContent =
         stops.length === 0
-          ? "Add stops from Accounts & Activity or the selector"
+          ? "Tap any customer dot for its briefing · add stops from Accounts & Activity or the selector"
           : stops.length + " stop" + (stops.length > 1 ? "s" : "") + " · ≈ " + totalMiles.toLocaleString("en-US") + " straight-line mi";
     }
 
@@ -695,7 +749,23 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
         .filter((a) => !stopSet.has(a.id))
         .map((a) => {
           const [x, y] = project(a.lat, a.lng);
-          return '<circle class="ghost-pin" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4"/>';
+          return (
+            '<circle class="cust-dot' +
+            (a.id === crm.briefingId ? " selected" : "") +
+            (a.crmStatus === "new" ? " prospect" : "") +
+            '" data-cust-id="' +
+            esc(a.id) +
+            '" cx="' +
+            x.toFixed(1) +
+            '" cy="' +
+            y.toFixed(1) +
+            '" r="' + routeDotUnits(8).toFixed(2) + '" tabindex="0" role="button" aria-label="' +
+            esc("Open briefing for " + a.name) +
+            '"><title>' +
+            esc(a.name + " · " + a.city + ", " + a.state) +
+            "</title></circle>" +
+            '<circle class="dot-hit" data-cust-id="' + esc(a.id) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + routeDotUnits(13).toFixed(2) + '"/>'
+          );
         })
         .join("");
 
@@ -708,13 +778,17 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
         .map((s, idx) => {
           const [x, y] = pts[idx];
           return (
-            '<g data-route-id="' +
+            '<g class="route-stop-g" data-route-id="' +
             esc(s.id) +
+            '" data-cust-id="' +
+            esc(s.id) +
+            '" tabindex="0" role="button" aria-label="' +
+            esc("Open briefing for " + s.name) +
             '"><circle class="route-stop-pin" cx="' +
             x.toFixed(1) +
             '" cy="' +
             y.toFixed(1) +
-            '" r="11"/><text class="route-stop-lbl" x="' +
+            '" r="' + routeDotUnits(12).toFixed(2) + '"/><circle class="dot-hit" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + routeDotUnits(15).toFixed(2) + '"/><text class="route-stop-lbl" x="' +
             x.toFixed(1) +
             '" y="' +
             y.toFixed(1) +
@@ -726,6 +800,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
         .join("");
       layer.innerHTML = bgPins + polyline + markers;
     }
+    renderNearMe();
 
     const panel = $("route-panel");
     if (!panel) return;
@@ -850,174 +925,541 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     });
   }
 
-  // --- Scorecard Tab Rendering ---
+  // --- Follow-ups & Quotes Tab ---
+
+  function followUpRows() {
+    const ids = new Set(activeMapAccounts().map((a) => a.id));
+    return crm.activities
+      .filter((x) => x.followUpDate && ids.has(x.accountId))
+      .map((x) => {
+        const d = daysBetween(x.followUpDate) ?? 0;
+        return { ...x, overdue: d > 0, dueInDays: -d };
+      })
+      .sort((a, b) => String(a.followUpDate).localeCompare(String(b.followUpDate)));
+  }
+
+  function updateFollowUpsBadge() {
+    const pill = $("followups-count-pill");
+    if (!pill) return;
+    const due = followUpRows().filter((f) => f.overdue || f.dueInDays <= 7).length;
+    const openQ = crm.quotes.filter((q) => q.status === "open" && !isPreviewTestQuote(q)).length;
+    pill.textContent = String(due + openQ);
+    pill.title = due + " follow-ups due or overdue · " + openQ + " open quotes";
+  }
+
+  function renderFollowUpsView() {
+    const root = $("followups-root");
+    if (!root) return;
+    const fus = followUpRows();
+    const shownFu = fus.filter((f) =>
+      crm.followUpFilter === "overdue" ? f.overdue : crm.followUpFilter === "week" ? !f.overdue && f.dueInDays <= 7 : true,
+    );
+    const quotes = crm.quotes.filter((q) => !isPreviewTestQuote(q));
+    const shownQ = quotes.filter((q) => crm.quoteFilter === "all" || q.status === crm.quoteFilter);
+    const fieldAllowed = canLogFieldActivity(crm.role);
+    const closeAllowed = canCloseQuote(crm.role);
+    const overdueN = fus.filter((f) => f.overdue).length;
+    const weekN = fus.filter((f) => !f.overdue && f.dueInDays <= 7).length;
+
+    const fuPill = (id, label, n) =>
+      '<button type="button" class="pill-btn' + (crm.followUpFilter === id ? " active" : "") + '" data-fu-filter="' + id + '">' + label + ' <span class="cnt">(' + n + ")</span></button>";
+    const qPill = (id, label) =>
+      '<button type="button" class="pill-btn' + (crm.quoteFilter === id ? " active" : "") + '" data-q-filter="' + id + '">' + label + ' <span class="cnt">(' + (id === "all" ? quotes.length : quotes.filter((q) => q.status === id).length) + ")</span></button>";
+
+    const fuHtml =
+      shownFu.length === 0
+        ? '<p class="placeholder" style="margin:0">No follow-ups in this filter.</p>'
+        : shownFu
+            .map((f) => {
+              const chip = f.overdue
+                ? '<span class="status-pill slow">Overdue ' + (-f.dueInDays) + "d</span>"
+                : '<span class="chip">' + (f.dueInDays === 0 ? "Due today" : "In " + f.dueInDays + "d") + "</span>";
+              return (
+                '<div class="followup-item fq-item"><div class="fq-main"><strong>' +
+                esc(f.accountName) +
+                '</strong><div class="hint">' +
+                esc(f.visitType + " · " + f.date) +
+                '</div><div class="fq-note">' +
+                esc(f.notes) +
+                '</div></div><div class="fq-side"><div class="fq-date">' +
+                esc(f.followUpDate) +
+                "</div>" +
+                chip +
+                '<button type="button" class="btn-outline btn-sm" data-brief="' +
+                esc(f.accountId) +
+                '">Briefing</button></div></div>'
+              );
+            })
+            .join("");
+
+    const qHtml =
+      shownQ.length === 0
+        ? '<p class="placeholder" style="margin:0">No quotes in this filter.</p>'
+        : shownQ
+            .map((q) => {
+              const age = Math.max(0, daysBetween(q.createdAt) ?? 0);
+              const badge =
+                q.status === "won"
+                  ? '<span class="status-pill active">Won</span>'
+                  : q.status === "lost"
+                    ? '<span class="status-pill slow">Lost · ' + esc(q.lostReason || "Unspecified") + "</span>"
+                    : '<span class="status-pill new">Open · ' + age + "d</span>";
+              const controls =
+                q.status === "open" && closeAllowed
+                  ? '<div class="quote-controls"><button type="button" class="btn-won" data-fq-won="' +
+                    esc(q.id) +
+                    '">Mark Won</button><select data-fq-reason="' +
+                    esc(q.id) +
+                    '" aria-label="Lost reason">' +
+                    LOST_REASONS.map((r) => '<option value="' + esc(r) + '">' + esc(r) + "</option>").join("") +
+                    '</select><button type="button" class="btn-lost" data-fq-lost="' +
+                    esc(q.id) +
+                    '">Mark Lost</button></div>'
+                  : "";
+              return (
+                '<div class="followup-item fq-item fq-quote"><div class="fq-main"><strong>' +
+                esc(q.accountName) +
+                '</strong><div class="hint">' +
+                esc(q.id + " · " + q.description) +
+                '</div><div class="hint">Logged ' +
+                esc(q.createdAt) +
+                " · " +
+                (q.createdBy === "inside" ? "Inside Sales" : "Field Rep") +
+                "</div>" +
+                controls +
+                '</div><div class="fq-side"><strong>' +
+                usd(q.amount) +
+                "</strong>" +
+                badge +
+                '<button type="button" class="btn-outline btn-sm" data-brief="' +
+                esc(q.accountId) +
+                '">Briefing</button></div></div>'
+              );
+            })
+            .join("");
+
+    root.innerHTML =
+      '<div class="fq-head"><div><h2 class="fq-title">Follow-ups &amp; Quotes</h2><p class="sc-sub">Your working list: scheduled follow-ups and every quote logged by field or inside sales. Today is ' +
+      DEMO_TODAY_ISO +
+      " (demo date).</p></div>" +
+      (fieldAllowed ? "" : '<span class="role-note">Inside Sales — Quotes Only: log quotes from a customer card; Won/Lost closeout needs Field Sales Rep.</span>') +
+      "</div>" +
+      '<div class="sc-grid-2 fq-grid">' +
+      '<section class="card sc-card" id="fq-followups"><div class="fq-card-head"><h2>Follow-ups (' +
+      fus.length +
+      ')</h2><span class="hint">' +
+      overdueN +
+      " overdue · " +
+      weekN +
+      ' due in 7 days</span></div><div class="pill-group">' +
+      fuPill("all", "All", fus.length) +
+      fuPill("overdue", "Overdue", overdueN) +
+      fuPill("week", "Next 7 days", weekN) +
+      '</div><div class="followup-list fq-list">' +
+      fuHtml +
+      "</div></section>" +
+      '<section class="card sc-card" id="fq-quotes"><div class="fq-card-head"><h2>Quote Log (' +
+      quotes.length +
+      ')</h2><span class="hint">Open quotes show their age in days</span></div><div class="pill-group">' +
+      qPill("all", "All") +
+      qPill("open", "Open") +
+      qPill("won", "Won") +
+      qPill("lost", "Lost") +
+      '</div><div class="followup-list fq-list">' +
+      qHtml +
+      "</div></section>" +
+      "</div>";
+
+    root.querySelectorAll("[data-fu-filter]").forEach((b) =>
+      b.addEventListener("click", () => {
+        crm.followUpFilter = b.dataset.fuFilter;
+        renderFollowUpsView();
+      }),
+    );
+    root.querySelectorAll("[data-q-filter]").forEach((b) =>
+      b.addEventListener("click", () => {
+        crm.quoteFilter = b.dataset.qFilter;
+        renderFollowUpsView();
+      }),
+    );
+    root.querySelectorAll("[data-brief]").forEach((b) => b.addEventListener("click", () => openBriefing(b.dataset.brief)));
+    root.querySelectorAll("[data-fq-won]").forEach((b) =>
+      b.addEventListener("click", () => {
+        crm.quotes = setQuoteStatus(crm.quotes, b.dataset.fqWon, "won", null, crm.role);
+        persist();
+        renderAll();
+      }),
+    );
+    root.querySelectorAll("[data-fq-lost]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const qid = b.dataset.fqLost;
+        const sel = root.querySelector('[data-fq-reason="' + CSS.escape(qid) + '"]');
+        crm.quotes = setQuoteStatus(crm.quotes, qid, "lost", sel ? sel.value : LOST_REASONS[0], crm.role);
+        persist();
+        renderAll();
+      }),
+    );
+  }
+
+  // --- Scorecard Tab Rendering (manager view) ---
+
+  function pctBar(pct) {
+    const w = Math.max(0, Math.min(100, Number(pct) || 0));
+    return '<div class="progress-track"><div class="progress-fill" style="width:' + w + '%"></div></div>';
+  }
 
   function renderScorecard() {
     const root = $("scorecard-root");
     if (!root) return;
-    const sc = computeScorecard(allCrmAccounts(), crm.quotes, crm.activities, { visitTarget: 20 });
-    const maxMo = Math.max(1, ...sc.monthlyTotals.map((m) => m.amount));
+    const quotes = crm.quotes.filter((q) => !isPreviewTestQuote(q));
+    const m = computeManagerScorecard(allCrmAccounts(), quotes, crm.activities, { weeks: 4 });
+    const t = m.team;
+    const kpi = (label, value, sub, id) =>
+      '<section class="card sc-card mgr-kpi"><h2>' + label + '</h2><div class="sc-big"' + (id ? ' id="' + id + '"' : "") + ">" + value + '</div><div class="sc-sub">' + sub + "</div></section>";
 
-    const trendBars = sc.monthlyTotals
-      .map((m) => {
-        const pct = Math.max(14, Math.round((m.amount / maxMo) * 100));
+    const branchRows = m.branches
+      .map((b) => {
+        const tone = b.attainmentPct >= 100 ? "trend-up" : b.attainmentPct >= 90 ? "" : "trend-down";
         return (
-          '<div class="rev-bar-col">' +
-          '<div class="rev-bar-amt">' +
-          usdShort(m.amount) +
-          "</div>" +
-          '<div class="rev-bar-fill" style="height:' +
-          Math.round(pct * 0.48) +
-          'px"></div>' +
-          '<div class="rev-bar-mo">' +
-          esc(m.month) +
-          "</div></div>"
+          '<div class="mgr-branch"><div class="mgr-branch-head"><strong>' +
+          esc(b.branch) +
+          '</strong><span class="hint">' +
+          esc(b.rep) +
+          " · " +
+          b.accounts +
+          ' accounts</span><span class="mgr-attain ' +
+          tone +
+          '">' +
+          b.attainmentPct +
+          "%</span></div>" +
+          pctBar(b.attainmentPct) +
+          '<div class="mgr-branch-sub"><span>YTD ' +
+          usd(b.ytdRevenue) +
+          "</span><span>Target " +
+          usd(b.target) +
+          "</span><span>Pipeline " +
+          usdShort(b.pipelineValue) +
+          "</span></div></div>"
         );
       })
       .join("");
 
-    const reasonsHtml =
-      sc.lostReasonMix.length === 0
-        ? '<p class="placeholder" style="margin:0">No lost quotes recorded.</p>'
-        : sc.lostReasonMix
-            .map(
-              (r) =>
-                '<div class="reason-row"><div class="reason-head"><span>' +
-                esc(r.reason) +
-                "</span><strong>" +
-                r.count +
-                " (" +
-                r.sharePct +
-                "% · " +
-                usdShort(r.value) +
-                ')</strong></div><div class="progress-track"><div class="progress-fill" style="width:' +
-                r.sharePct +
-                '%"></div></div></div>',
-            )
-            .join("");
-
-    const followUpsHtml =
-      sc.scheduledFollowUps.length === 0
-        ? '<p class="placeholder" style="margin:0">No follow-ups scheduled yet.</p>'
-        : sc.scheduledFollowUps
-            .slice(0, 8)
-            .map(
-              (f) =>
-                '<div class="followup-item"><div><strong>' +
-                esc(f.accountName) +
-                '</strong><div class="hint">' +
-                esc(f.visitType + " · " + f.notes) +
-                '</div></div><div style="text-align:right;flex-shrink:0"><div class="chip">' +
-                esc(f.followUpDate) +
-                '</div><button type="button" class="ghost btn-sm" style="margin-top:4px" data-open-crm="' +
-                esc(f.accountId) +
-                '">Open</button></div></div>',
-            )
-            .join("");
-
-    const recentQuotesHtml = crm.quotes
-      .slice(0, 6)
+    const lbRows = m.leaderboard
       .map(
-        (q) =>
-          '<div class="followup-item"><div><strong>' +
-          esc(q.accountName) +
-          '</strong><div class="hint">' +
-          esc(q.id + " · " + q.description) +
-          '</div></div><div style="text-align:right;flex-shrink:0"><strong>' +
-          usd(q.amount) +
-          '</strong><div><span class="status-pill ' +
-          (q.status === "won" ? "active" : q.status === "lost" ? "slow" : "new") +
+        (b) =>
+          "<tr><td>" +
+          b.rank +
+          '</td><td class="l"><div class="nm">' +
+          esc(b.rep) +
+          '</div><div class="sm">' +
+          esc(b.branch) +
+          '</div></td><td class="' +
+          (b.attainmentPct >= 100 ? "trend-up" : "") +
           '">' +
-          esc(q.status + (q.lostReason ? " · " + q.lostReason : "")) +
-          "</span></div></div></div>",
+          b.attainmentPct +
+          "%</td><td>" +
+          usdShort(b.ytdRevenue) +
+          "</td><td>" +
+          usdShort(b.pipelineValue) +
+          "</td><td>" +
+          (b.winRatePct == null ? "—" : b.winRatePct + "%") +
+          "</td><td>" +
+          b.visitsPerWeek +
+          "</td><td>" +
+          (b.followUpCompliancePct == null ? "—" : b.followUpCompliancePct + "%") +
+          "</td></tr>",
+      )
+      .join("");
+
+    const branchTable = m.branches
+      .map(
+        (b) =>
+          '<tr><td class="l">' +
+          esc(b.branch) +
+          "</td><td>" +
+          (b.winRatePct == null ? "—" : b.winRatePct + "%") +
+          "</td><td>" +
+          b.visits +
+          "</td><td>" +
+          b.visitsPerWeek +
+          "</td><td>" +
+          (b.followUpCompliancePct == null ? "—" : b.followUpCompliancePct + "%") +
+          "</td><td>" +
+          b.openService +
+          "</td></tr>",
       )
       .join("");
 
     root.innerHTML =
-      '<p class="sc-sub" id="sc-coverage-summary">' + esc(coverageLabel) + '</p>' +
-      '<div class="sc-grid-3">' +
-      '<section class="card sc-card"><h2>Revenue (YTD &amp; 90-Day Trend)</h2>' +
-      '<div class="sc-big" id="sc-ytd">' +
-      usd(sc.ytdRevenue) +
-      "</div>" +
-      '<div class="sc-sub">Active: ' +
-      sc.statusCounts.active +
-      " · Slow: " +
-      sc.statusCounts.slow +
-      " · New: " +
-      sc.statusCounts.new +
-      " · 90-day trend: " +
-      (sc.revenueTrendPct >= 0 ? "+" : "") +
-      sc.revenueTrendPct +
-      "%</div>" +
-      '<div class="rev-bars" style="margin-top:6px">' +
-      trendBars +
-      "</div></section>" +
-      '<section class="card sc-card"><h2>Quoting &amp; Pipeline</h2>' +
-      '<div class="sc-big" id="sc-winrate">' +
-      sc.winRatePct +
-      "% Win Rate</div>" +
-      '<div class="sc-kv-row">' +
-      '<div class="sc-kv"><div class="k">Quotes Delivered</div><div class="v" id="sc-delivered">' +
-      sc.quotesDeliveredCount +
-      " · " +
-      usdShort(sc.quotesDeliveredValue) +
-      "</div></div>" +
-      '<div class="sc-kv"><div class="k">Active Pipeline</div><div class="v" id="sc-pipeline">' +
-      sc.activePipelineCount +
-      " · " +
-      usdShort(sc.activePipelineValue) +
-      "</div></div>" +
-      '<div class="sc-kv"><div class="k">Won</div><div class="v trend-up" id="sc-won">' +
-      sc.wonCount +
-      " · " +
-      usdShort(sc.wonValue) +
-      "</div></div>" +
-      '<div class="sc-kv"><div class="k">Lost</div><div class="v trend-down" id="sc-lost">' +
-      sc.lostCount +
-      " · " +
-      usdShort(sc.lostValue) +
-      "</div></div>" +
-      "</div></section>" +
-      '<section class="card sc-card"><h2>Field Execution</h2>' +
-      '<div class="sc-big" id="sc-visits">' +
-      sc.visitsLogged +
-      " / " +
-      sc.visitTarget +
-      " Visits</div>" +
-      '<div class="sc-sub">Monthly field visit target (' +
-      sc.visitsProgressPct +
-      "% complete)</div>" +
-      '<div class="progress-track"><div class="progress-fill" style="width:' +
-      sc.visitsProgressPct +
-      '%"></div></div>' +
-      '<div class="sc-kv-row" style="margin-top:4px">' +
-      '<div class="sc-kv"><div class="k">Scheduled Follow-Ups</div><div class="v" id="sc-followups">' +
-      sc.scheduledFollowUps.length +
-      "</div></div>" +
-      '<div class="sc-kv"><div class="k">Route Stops Queued</div><div class="v">' +
-      crm.routeIds.length +
-      "</div></div>" +
-      "</div></section>" +
+      '<div class="fq-head"><div><h2 class="fq-title">Manager Scorecard</h2><p class="sc-sub" id="sc-coverage-summary">Team view across ' +
+      esc(coverageLabel) +
+      " · synthetic data</p></div>" +
+      '<button type="button" class="btn-outline btn-sm" data-goto-followups>Open Follow-ups &amp; Quotes →</button></div>' +
+      '<div class="mgr-kpis">' +
+      kpi("Revenue YTD vs Target", t.attainmentPct + "%", usd(t.ytdRevenue) + " of " + usd(t.target) + " synthetic target", "sc-attain") +
+      kpi("Pipeline Value", usdShort(t.pipelineValue), t.pipelineCount + " open quotes", "sc-pipeline") +
+      kpi("Quote Win Rate", t.winRatePct + "%", "Won ÷ (won + lost) quotes", "sc-winrate") +
+      kpi("Visits per Week", String(t.visitsPerWeek), t.visits + " activities logged over " + m.weeks + " weeks", "sc-visits") +
+      kpi("Follow-up Compliance", t.followUpCompliancePct + "%", t.followUpsOverdue + " of " + t.followUps + " scheduled follow-ups overdue", "sc-compliance") +
       "</div>" +
       '<div class="sc-grid-2">' +
-      '<section class="card sc-card"><h2>Lost Reason Mix</h2>' +
-      reasonsHtml +
-      "</section>" +
-      '<section class="card sc-card"><h2>Scheduled Follow-Ups</h2><div class="followup-list">' +
-      followUpsHtml +
-      "</div></section>" +
+      '<section class="card sc-card"><h2>Revenue YTD vs Target by Branch</h2><div class="mgr-branches">' +
+      branchRows +
+      '</div><p class="hint" style="margin:0">Target = synthetic prior-year YTD + 8% growth goal. Not a pricing or margin figure.</p></section>' +
+      '<section class="card sc-card"><h2>Rep Leaderboard</h2><div class="table-scroll"><table class="mgr-table"><thead><tr><th>#</th><th class="l">Rep · Branch</th><th>Attain.</th><th>YTD</th><th>Pipeline</th><th>Win</th><th>Visits/wk</th><th>FU compl.</th></tr></thead><tbody>' +
+      lbRows +
+      "</tbody></table></div></section>" +
       "</div>" +
-      '<section class="card sc-card"><h2>Live Quote Log</h2><div class="followup-list">' +
-      recentQuotesHtml +
-      "</div></section>";
+      '<section class="card sc-card"><h2>Branch Activity &amp; Service Load</h2><div class="table-scroll"><table class="mgr-table"><thead><tr><th class="l">Branch</th><th>Win rate</th><th>Visits</th><th>Visits/wk</th><th>Follow-up compl.</th><th>Open tickets &amp; WOs</th></tr></thead><tbody>' +
+      branchTable +
+      "</tbody></table></div>" +
+      '<p class="hint" style="margin:0">Follow-up compliance = scheduled follow-ups not yet past due as of ' +
+      DEMO_TODAY_ISO +
+      ". Open tickets &amp; work orders match the Triage queue.</p></section>";
 
-    root.querySelectorAll("[data-open-crm]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        crm.selectedId = btn.dataset.openCrm;
-        setView("crm");
-      });
+    root.querySelector("[data-goto-followups]")?.addEventListener("click", () => setView("followups"));
+  }
+
+  // --- Customer briefing card (pre-visit / on-site snapshot) ---
+
+  function findAnyAccount(id) {
+    return allCrmAccounts().find((a) => a.id === id) || null;
+  }
+
+  function openBriefing(id, { expand = false } = {}) {
+    const acct = findAnyAccount(id);
+    if (!acct) return;
+    crm.briefingId = acct.id;
+    crm.briefingExpanded = expand;
+    crm.selectedId = acct.id;
+    renderBriefing();
+    renderRouteView();
+    if (onSelectCoverageAccount) onSelectCoverageAccount(acct.id);
+  }
+
+  function closeBriefing() {
+    crm.briefingId = null;
+    crm.briefingExpanded = false;
+    const el = $("briefing");
+    if (el) el.hidden = true;
+    document.body.classList.remove("briefing-open");
+    renderRouteView();
+  }
+
+  function setBriefingExpanded(on) {
+    crm.briefingExpanded = on;
+    const el = $("briefing");
+    if (!el) return;
+    el.classList.toggle("expanded", on);
+    for (const id of ["briefing-expand", "briefing-expand-2"]) {
+      $(id)?.setAttribute("aria-expanded", on ? "true" : "false");
+    }
+    const b2 = $("briefing-expand-2");
+    if (b2) b2.textContent = on ? "Collapse" : "Expand";
+    const h = $("briefing-expand");
+    if (h) h.setAttribute("aria-label", on ? "Collapse briefing" : "Expand briefing to full height");
+  }
+
+  const fmtDay = (iso) => {
+    const d = new Date(String(iso) + "T12:00:00Z");
+    return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  };
+
+  function renderBriefing() {
+    const el = $("briefing");
+    if (!el) return;
+    const acct = crm.briefingId ? findAnyAccount(crm.briefingId) : null;
+    if (!acct) {
+      el.hidden = true;
+      document.body.classList.remove("briefing-open");
+      return;
+    }
+    const quotes = crm.quotes.filter((q) => !isPreviewTestQuote(q));
+    const snap = buildCustomerSnapshot(acct, { quotes, activities: crm.activities, routeIds: crm.routeIds });
+    const points = buildTalkingPoints(snap);
+    const svc = snap.service;
+
+    $("briefing-title").textContent = acct.name;
+    $("briefing-loc").textContent = acct.city + ", " + acct.state + " · " + acct.branchTerritory + (acct.crmStatus === "new" ? " · New prospect" : "");
+    $("briefing-kicker").textContent = "Pre-visit briefing · " + fmtDay(DEMO_TODAY_ISO);
+
+    const vsHtml =
+      snap.vsPriorPct == null
+        ? '<div class="sub">No prior-year revenue</div>'
+        : '<div class="sub ' + (snap.vsPriorPct >= 0 ? "trend-up" : "trend-down") + '">' +
+          (snap.vsPriorPct >= 0 ? "▲ +" : "▼ ") +
+          snap.vsPriorPct +
+          "% vs last year (" +
+          usdShort(snap.priorYearYtd) +
+          ")</div>";
+
+    const lv = snap.lastVisit;
+    const lastVisitHtml = lv
+      ? '<div class="val">' + esc(fmtDay(lv.date)) + (lv.daysAgo != null ? ' <span class="sub-inline">· ' + lv.daysAgo + "d ago</span>" : "") + "</div>" +
+        '<div class="sub">' + esc(lv.type) + "</div>"
+      : '<div class="val">No visits yet</div><div class="sub">New prospect</div>';
+
+    const svcHtml = snap.hasTriage
+      ? '<div class="val">' + svc.open + ' open</div><div class="sub">' + svc.tickets.length + " tickets · " + svc.workOrders.length + " work orders</div>"
+      : '<div class="val">None yet</div><div class="sub">No Triage history</div>';
+
+    const kpiHtml =
+      '<div class="brief-kpis">' +
+      '<div class="brief-kpi"><div class="lbl">YTD Revenue</div><div class="val">' + usd(snap.ytdRevenue) + "</div>" + vsHtml + "</div>" +
+      '<div class="brief-kpi"><div class="lbl">Last Visit</div>' + lastVisitHtml + "</div>" +
+      '<div class="brief-kpi"><div class="lbl">Open Tickets &amp; WOs</div>' + svcHtml + "</div>" +
+      '<div class="brief-kpi"><div class="lbl">Open Quotes</div><div class="val">' + snap.openQuotes.length + " · " + usdShort(snap.openQuoteValue) + '</div><div class="sub">' +
+      (snap.openQuotes.length ? "Oldest " + snap.openQuotes[0].ageDays + "d" : "None open") +
+      "</div></div>" +
+      "</div>";
+
+    const noteHtml = lv && lv.note ? '<div class="brief-note"><span class="lbl">Last visit note</span>' + esc(lv.note) + "</div>" : "";
+
+    const talkHtml =
+      '<section class="brief-sec brief-talk"><h3>Talking points</h3><ul>' +
+      points.map((p) => "<li>" + esc(p) + "</li>").join("") +
+      "</ul></section>";
+
+    const statusChip = (st) => '<span class="svc-status svc-' + esc(String(st).toLowerCase().replace(/[^a-z]+/g, "-")) + '">' + esc(st) + "</span>";
+    let svcList = "";
+    if (snap.hasTriage) {
+      const woRows = svc.workOrders
+        .map((w) => '<li><span class="svc-kind">WO</span><span class="svc-title">' + esc(w.title) + "</span>" + statusChip(w.status) + "</li>")
+        .join("");
+      const tRows = svc.tickets
+        .map((t) => '<li><span class="svc-kind">Ticket</span><span class="svc-title">' + esc(t.title) + "</span>" + statusChip(t.status) + "</li>")
+        .join("");
+      svcList =
+        '<section class="brief-sec"><h3>Open tickets &amp; work orders (' +
+        svc.open +
+        ")</h3>" +
+        (svc.open ? '<ul class="svc-list">' + woRows + tRows + "</ul>" : '<p class="placeholder" style="margin:0">Nothing open in Triage.</p>') +
+        "</section>";
+    }
+
+    const quotesHtml =
+      '<section class="brief-sec"><h3>Open quotes (' +
+      snap.openQuotes.length +
+      ")</h3>" +
+      (snap.openQuotes.length
+        ? '<ul class="svc-list">' +
+          snap.openQuotes
+            .map(
+              (q) =>
+                '<li><span class="svc-kind">' +
+                esc(q.id) +
+                '</span><span class="svc-title">' +
+                esc(q.description) +
+                '</span><span class="svc-status">' +
+                usd(q.amount) +
+                " · " +
+                q.ageDays +
+                "d old</span></li>",
+            )
+            .join("") +
+          "</ul>"
+        : '<p class="placeholder" style="margin:0">No open quotes.</p>') +
+      "</section>";
+
+    const fuHtml =
+      '<section class="brief-sec"><h3>Follow-ups (' +
+      snap.followUps.length +
+      ")</h3>" +
+      (snap.followUps.length
+        ? '<ul class="svc-list">' +
+          snap.followUps
+            .map(
+              (f) =>
+                '<li><span class="svc-kind">' +
+                esc(fmtDay(f.followUpDate)) +
+                '</span><span class="svc-title">' +
+                esc(f.visitType + " · " + f.notes) +
+                "</span>" +
+                (f.overdue ? '<span class="svc-status svc-overdue">Overdue ' + f.overdueDays + "d</span>" : '<span class="svc-status">' + (f.dueInDays === 0 ? "Due today" : "In " + f.dueInDays + "d") + "</span>") +
+                "</li>",
+            )
+            .join("") +
+          "</ul>"
+        : '<p class="placeholder" style="margin:0">No follow-ups scheduled.</p>') +
+      "</section>";
+
+    const contactHtml =
+      '<section class="brief-sec"><h3>Contact</h3><div class="brief-contact"><strong>' +
+      esc(acct.contactName) +
+      "</strong> · " +
+      esc(acct.contactTitle) +
+      "<br>" +
+      esc(acct.contactPhone) +
+      '<div class="addr">' +
+      esc(acct.address) +
+      "</div></div></section>";
+
+    const tel = "tel:" + String(acct.contactPhone || "").replace(/[^\d+]/g, "");
+    const triageHref = snap.hasTriage ? triageTicketsUrl(acct) : null;
+    const actionsHtml =
+      '<div class="brief-actions" role="group" aria-label="Quick actions">' +
+      '<button type="button" class="brief-action primary" id="brief-log-visit"><span aria-hidden="true">📝</span>Log visit</button>' +
+      '<a class="brief-action" id="brief-call" href="' + esc(tel) + '"><span aria-hidden="true">📞</span>Call</a>' +
+      '<a class="brief-action" id="brief-directions" href="' + esc(buildNavigateDirectUrl(acct)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🧭</span>Directions</a>' +
+      (triageHref
+        ? '<a class="brief-action" id="brief-triage" href="' + esc(triageHref) + '" target="_blank" rel="noopener"><span aria-hidden="true">🔧</span>Open in Triage</a>'
+        : '<span class="brief-action disabled" aria-disabled="true"><span aria-hidden="true">🔧</span>No Triage yet</span>') +
+      "</div>";
+
+    const linksHtml =
+      '<div class="brief-links">' +
+      '<button type="button" class="btn-outline" id="brief-open-crm">Open in Accounts &amp; Activity</button>' +
+      '<button type="button" class="' + (snap.routeIndex >= 0 ? "btn-outline" : "btn-outline") + '" id="brief-toggle-route">' +
+      (snap.routeIndex >= 0 ? "In route (Stop #" + (snap.routeIndex + 1) + ") · Remove" : "Add to route") +
+      "</button></div>" +
+      (crm.feedback && crm.briefingFeedback ? '<div class="role-note">' + esc(crm.feedback) + "</div>" : "");
+
+    $("briefing-body").innerHTML = actionsHtml + kpiHtml + talkHtml + noteHtml + svcList + quotesHtml + fuHtml + contactHtml + linksHtml;
+    el.hidden = false;
+    document.body.classList.add("briefing-open");
+    setBriefingExpanded(crm.briefingExpanded);
+
+    $("brief-log-visit")?.addEventListener("click", () => {
+      crm.selectedId = acct.id;
+      crm.activityOpen = true;
+      crm.feedback = "";
+      closeBriefing();
+      setView("crm");
+      const sec = $("crm-activity-sec");
+      sec?.scrollIntoView({ behavior: "smooth", block: "start" });
+      $("act-notes")?.focus({ preventScroll: true });
     });
+    $("brief-open-crm")?.addEventListener("click", () => {
+      crm.selectedId = acct.id;
+      closeBriefing();
+      setView("crm");
+      if (window.matchMedia("(max-width: 760px)").matches) $("crm-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("brief-toggle-route")?.addEventListener("click", () => {
+      toggleRouteStop(acct.id);
+      renderBriefing();
+    });
+  }
+
+  function renderNearMe() {
+    const sel = $("near-me-location");
+    const list = $("near-me-list");
+    if (!sel || !list) return;
+    if (!sel.options.length) {
+      sel.innerHTML = SIMULATED_LOCATIONS.map((l) => '<option value="' + esc(l.id) + '">' + esc(l.label) + "</option>").join("");
+    }
+    sel.value = crm.nearMeId;
+    const origin = SIMULATED_LOCATIONS.find((l) => l.id === crm.nearMeId) || SIMULATED_LOCATIONS[0];
+    const near = nearestAccounts(activeMapAccounts(), origin, 5);
+    list.innerHTML = near
+      .map(
+        (n, i) =>
+          '<button type="button" class="near-chip' + (n.account.id === crm.briefingId ? " selected" : "") + '" data-near-id="' + esc(n.account.id) + '">' +
+          '<span class="near-rank">' + (i + 1) + "</span>" +
+          '<span class="near-name">' + esc(n.account.name) + '</span>' +
+          '<span class="near-mi">' + (n.miles === 0 ? "At location" : "≈ " + n.miles + " mi") + "</span></button>",
+      )
+      .join("");
   }
 
   function renderAll() {
@@ -1028,7 +1470,10 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     renderCrmList();
     renderCrmPanel();
     renderRouteView();
+    renderFollowUpsView();
     renderScorecard();
+    updateFollowUpsBadge();
+    if (crm.briefingId) renderBriefing();
   }
 
   // --- Event Listeners ---
@@ -1037,7 +1482,10 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
 
   $("app-tabs")?.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-view]");
-    if (btn) setView(btn.dataset.view);
+    if (btn) {
+      if (crm.briefingId) closeBriefing();
+      setView(btn.dataset.view);
+    }
   });
 
   $("role-switcher")?.addEventListener("click", (e) => {
@@ -1089,6 +1537,8 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   $("crm-map")?.addEventListener("click", (e) => {
     const pin = e.target.closest(".pin");
     if (!pin) return;
+    crm.briefingId = null;
+    $("briefing").hidden = true;
     crm.selectedId = pin.dataset.id;
     crm.feedback = "";
     syncUrl();
@@ -1108,6 +1558,60 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     renderCrmList();
     renderCrmPanel();
     if (onSelectCoverageAccount) onSelectCoverageAccount(crm.selectedId);
+  });
+
+  const routeMapEl = $("route-map");
+  routeMapEl?.addEventListener("click", (e) => {
+    const dot = e.target.closest("[data-cust-id]");
+    if (dot) openBriefing(dot.dataset.custId);
+  });
+  routeMapEl?.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const dot = e.target.closest("[data-cust-id]");
+    if (dot) {
+      e.preventDefault();
+      openBriefing(dot.dataset.custId);
+    }
+  });
+
+  $("near-me-location")?.addEventListener("change", (e) => {
+    crm.nearMeId = e.target.value;
+    renderNearMe();
+  });
+  $("near-me-list")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-near-id]");
+    if (b) openBriefing(b.dataset.nearId);
+  });
+
+  $("crm-zoom-bar")?.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-clear-branch]")) return;
+    crm.branchFilter = "all";
+    renderCrmFilters();
+    renderCrmMap();
+    renderCrmList();
+  });
+
+  $("briefing-close")?.addEventListener("click", closeBriefing);
+  const toggleExpand = () => setBriefingExpanded(!crm.briefingExpanded);
+  $("briefing-expand")?.addEventListener("click", toggleExpand);
+  $("briefing-expand-2")?.addEventListener("click", toggleExpand);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && crm.briefingId) closeBriefing();
+  });
+  // Swipe the sheet handle up to expand, down to collapse or close (mobile).
+  let touchY = null;
+  $("briefing")?.addEventListener("touchstart", (e) => {
+    touchY = e.target.closest(".briefing-grip, .briefing-head") ? e.touches[0].clientY : null;
+  }, { passive: true });
+  $("briefing")?.addEventListener("touchend", (e) => {
+    if (touchY == null) return;
+    const dy = e.changedTouches[0].clientY - touchY;
+    touchY = null;
+    if (dy < -40) setBriefingExpanded(true);
+    else if (dy > 40) {
+      if (crm.briefingExpanded) setBriefingExpanded(false);
+      else closeBriefing();
+    }
   });
 
   $("crm-upload-input")?.addEventListener("change", async (e) => {
@@ -1157,5 +1661,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       renderCrmPanel();
     },
     setView,
+    openBriefing,
+    closeBriefing,
   };
 }
