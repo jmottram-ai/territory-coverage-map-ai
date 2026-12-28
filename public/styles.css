@@ -662,3 +662,21 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .near-me-list { flex-wrap: wrap; overflow-x: visible; }
 .near-chip { max-width: 100%; }
 .table-scroll { overflow-x: auto; }
+
+/* === Route Planner region zoom === */
+.route-region-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.route-region-lbl{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#cbd5e1}
+.route-region-lbl select{min-height:38px;font-size:14px}
+.route-outside-note{font-size:12.5px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a}
+.route-outside-note[hidden]{display:none}
+.cust-dot.region-dot{fill:#60a5fa;fill-opacity:1;stroke:#fff;stroke-width:2}
+.cust-dot.region-dot.prospect{fill:#3b82f6;stroke-dasharray:none}
+.cust-dot.ghost-dot{fill:#475569;fill-opacity:.45;stroke:none;cursor:default}
+#route-map .cust-label{pointer-events:none}
+#route-map .route-stop-lbl{pointer-events:none}
+@media (max-width:560px){
+  .route-region-row{gap:8px}
+  .route-region-lbl{width:100%}
+  .route-region-lbl select{flex:1;min-width:0}
+  .map-zoom-bar{font-size:12.5px}
+}

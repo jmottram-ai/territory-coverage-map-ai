@@ -2,7 +2,7 @@ import { filterAccounts, summarize, REGIONS, EQUIPMENT } from "/filters.js";
 import { project } from "/projection.js";
 import { buildFleetProfile, triageTicketsUrl, openBreakdownLabel, requestedAccountId } from "/fleet.js";
 import { initFieldSalesSuite } from "/field-sales-ui.js";
-import { fitViewBox, viewBoxString } from "/briefing.js";
+import { viewBoxString, regionZoomViewBox, zoomMarkerUnits, layoutRegionLabels, shortCustomerName } from "/briefing.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -173,13 +173,10 @@ function renderKpis(list) {
 
 // SVG units that render as roughly `px` screen pixels at the current zoom.
 function markerUnits(vb, px = 8) {
-  const cw = $("map").clientWidth || 975;
-  return px * (vb ? vb.w : 975) / cw;
+  return zoomMarkerUnits(vb, $("map").clientWidth, px);
 }
 
-function shortName(name) {
-  return name.length > 26 ? name.slice(0, 25) + "…" : name;
-}
+const shortName = shortCustomerName;
 
 function renderMap() {
   const list = visible(), ids = new Set(list.map((a) => a.id));
@@ -190,7 +187,7 @@ function renderMap() {
     el.classList.toggle("dim", region !== "all" && r !== region);
   });
   // Region selected: fit the viewBox tightly around every customer location in that region.
-  const vb = zoomed ? fitViewBox(list.map((a) => project(a.lat, a.lng)), { pad: 70, minSpan: 170 }) : null;
+  const vb = zoomed ? regionZoomViewBox(list, project) : null;
   const k = vb ? vb.w / 975 : 1;
   $("map").setAttribute("viewBox", vb ? viewBoxString(vb) : "0 0 975 610");
   $("map").classList.toggle("zoomed", Boolean(vb));
@@ -204,29 +201,9 @@ function renderMap() {
   }).join("");
   let labels = "";
   if (vb) {
-    // Labels must not cover other customer markers either.
-    const markerBoxes = list.map((a) => { const [mx, my] = project(a.lat, a.lng); const m = markerUnits(vb) * 1.3; return [mx - m, my - m, mx + m, my + m]; });
-    const placed = [...markerBoxes];
-    const fs = markerUnits(vb, 12.5);
-    labels = [...list].sort((a, b) => a.lat - b.lat ? b.lat - a.lat : 0).map((a) => {
-      const [x, y] = project(a.lat, a.lng);
-      // Phones: city labels keep every customer identifiable without labels colliding.
-      const text = ($("map").clientWidth || 975) < 560 ? a.city + ", " + a.state : shortName(a.name);
-      const w = text.length * fs * 0.56;
-      const rr = markerUnits(vb);
-      // Try right, left, above, below; pick the first that does not overlap an earlier label.
-      const cands = [
-        { x: x + rr + 4, y: y + fs * 0.35, anchor: "start", box: [x + rr + 4, y - fs * 0.6, x + rr + 4 + w, y + fs * 0.6] },
-        { x: x - rr - 4, y: y + fs * 0.35, anchor: "end", box: [x - rr - 4 - w, y - fs * 0.6, x - rr - 4, y + fs * 0.6] },
-        { x, y: y - rr - 6, anchor: "middle", box: [x - w / 2, y - rr - 6 - fs, x + w / 2, y - rr - 4] },
-        { x, y: y + rr + fs + 2, anchor: "middle", box: [x - w / 2, y + rr + 2, x + w / 2, y + rr + fs + 4] },
-      ];
-      const hit = (b) => placed.some((p) => !(b[2] < p[0] || b[0] > p[2] || b[3] < p[1] || b[1] > p[3]));
-      const inside = (b) => b[0] >= vb.x + 4 && b[2] <= vb.x + vb.w - 4;
-      const c = cands.find((c) => inside(c.box) && !hit(c.box)) || cands.find((c) => inside(c.box)) || cands[0];
-      placed.push(c.box);
-      return '<text class="cust-label' + (a.id === state.selectedId ? " selected" : "") + '" x="' + c.x.toFixed(1) + '" y="' + c.y.toFixed(1) + '" text-anchor="' + c.anchor + '" font-size="' + fs.toFixed(2) + '">' + esc(text) + "</text>";
-    }).join("");
+    labels = layoutRegionLabels(list, { vb, project, markerUnits, clientWidth: $("map").clientWidth }).map((l) =>
+      '<text class="cust-label' + (l.account.id === state.selectedId ? " selected" : "") + '" x="' + l.x.toFixed(1) + '" y="' + l.y.toFixed(1) + '" text-anchor="' + l.anchor + '" font-size="' + l.fontSize.toFixed(2) + '">' + esc(l.text) + "</text>"
+    ).join("");
   }
   const sel = state.all.find((a) => a.id === state.selectedId);
   let ring = "";

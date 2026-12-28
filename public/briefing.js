@@ -4,6 +4,7 @@
 
 import { splitOpenCount } from "./fleet.js";
 import { branchForAccount, BRANCH_TERRITORIES, haversineMiles } from "./crm.js";
+import { REGIONS } from "./filters.js";
 
 export const DEMO_TODAY_ISO = "2026-12-28";
 const DAY_MS = 86400000;
@@ -306,4 +307,129 @@ export function computeManagerScorecard(accounts, quotes, activities, { weeks = 
     .map((b, i) => ({ rank: i + 1, ...b }));
 
   return { team, branches, leaderboard, weeks };
+}
+
+// --- Shared region zoom (Coverage tab + Route Planner) ---
+// One implementation of the Coverage tab's region zoom: fit the viewBox to the region's
+// customers, equal-size markers, and collision-avoiding labels (city labels on phones).
+
+/** Coverage-tab regions, in selector order. Route Planner passes the 6 branch territories instead. */
+export const COVERAGE_REGIONS = REGIONS;
+
+export function shortCustomerName(name) {
+  const s = String(name ?? "");
+  return s.length > 26 ? s.slice(0, 25) + "…" : s;
+}
+
+/** Region selected: fit the viewBox tightly around every customer location in that region. */
+export function regionZoomViewBox(accounts, projectFn) {
+  const pts = (accounts || []).filter((a) => Number.isFinite(a.lat) && Number.isFinite(a.lng)).map((a) => projectFn(a.lat, a.lng));
+  return pts.length > 0 ? fitViewBox(pts, { pad: 70, minSpan: 170 }) : null;
+}
+
+/** SVG units that render as roughly px screen pixels at the current zoom. */
+export function zoomMarkerUnits(vb, clientWidth, px = 8) {
+  const cw = clientWidth || 975;
+  return (px * (vb ? vb.w : 975)) / cw;
+}
+
+/**
+ * Place a label for every customer in list around its marker without covering other
+ * markers or earlier labels. Phones (map narrower than 560px) use "City, ST" labels.
+ * Returns [{ account, text, x, y, anchor, fontSize }].
+ */
+export function layoutRegionLabels(list, { vb, project: projectFn, markerUnits, clientWidth, obstacles = [], extraCandidates = false }) {
+  if (!vb) return [];
+  const markerBoxes = list.map((a) => {
+    const [mx, my] = projectFn(a.lat, a.lng);
+    const m = markerUnits(vb) * 1.3;
+    return [mx - m, my - m, mx + m, my + m];
+  });
+  const placed = [...markerBoxes, ...obstacles];
+  const fs = markerUnits(vb, 12.5);
+  const phone = (clientWidth || 975) < 560;
+  return [...list]
+    .sort((a, b) => (a.lat - b.lat ? b.lat - a.lat : 0))
+    .map((a) => {
+      const [x, y] = projectFn(a.lat, a.lng);
+      const text = phone ? a.city + ", " + a.state : shortCustomerName(a.name);
+      const w = text.length * fs * 0.56;
+      const rr = markerUnits(vb);
+      // Try right, left, above, below; pick the first that does not overlap an earlier label.
+      const cands = [
+        { x: x + rr + 4, y: y + fs * 0.35, anchor: "start", box: [x + rr + 4, y - fs * 0.6, x + rr + 4 + w, y + fs * 0.6] },
+        { x: x - rr - 4, y: y + fs * 0.35, anchor: "end", box: [x - rr - 4 - w, y - fs * 0.6, x - rr - 4, y + fs * 0.6] },
+        { x, y: y - rr - 6, anchor: "middle", box: [x - w / 2, y - rr - 6 - fs, x + w / 2, y - rr - 4] },
+        { x, y: y + rr + fs + 2, anchor: "middle", box: [x - w / 2, y + rr + 2, x + w / 2, y + rr + fs + 4] },
+      ];
+      const hit = (bx) => placed.some((p) => !(bx[2] < p[0] || bx[0] > p[2] || bx[3] < p[1] || bx[1] > p[3]));
+      const inside = (bx) => bx[0] >= vb.x + 4 && bx[2] <= vb.x + vb.w - 4;
+      let c = cands.find((c) => inside(c.box) && !hit(c.box));
+      if (!c && extraCandidates) {
+        // Crowded clusters (e.g. a zoomed-out phone map): try diagonal and pushed-out spots before accepting an overlap.
+        const extra = [];
+        for (const k of [1, 2, 3]) {
+          const dx = rr + 4 + k * fs * 0.9;
+          const dy = rr + fs * (0.9 + k * 1.1);
+          extra.push(
+            { x: x + dx, y: y - dy + fs * 0.35, anchor: "start", box: [x + dx, y - dy - fs * 0.25, x + dx + w, y - dy + fs * 0.95] },
+            { x: x - dx, y: y - dy + fs * 0.35, anchor: "end", box: [x - dx - w, y - dy - fs * 0.25, x - dx, y - dy + fs * 0.95] },
+            { x: x + dx, y: y + dy + fs * 0.35, anchor: "start", box: [x + dx, y + dy - fs * 0.25, x + dx + w, y + dy + fs * 0.95] },
+            { x: x - dx, y: y + dy + fs * 0.35, anchor: "end", box: [x - dx - w, y + dy - fs * 0.25, x - dx, y + dy + fs * 0.95] },
+            { x, y: y - rr - 6 - k * fs * 1.2, anchor: "middle", box: [x - w / 2, y - rr - 6 - k * fs * 1.2 - fs, x + w / 2, y - rr - 4 - k * fs * 1.2] },
+            { x, y: y + rr + fs + 2 + k * fs * 1.2, anchor: "middle", box: [x - w / 2, y + rr + 2 + k * fs * 1.2, x + w / 2, y + rr + fs + 4 + k * fs * 1.2] },
+          );
+        }
+        c = extra.find((c) => inside(c.box) && !hit(c.box));
+      }
+      if (!c) c = cands.find((c) => inside(c.box)) || cands[0];
+      placed.push(c.box);
+      return { account: a, text, x: c.x, y: c.y, anchor: c.anchor, fontSize: fs };
+    });
+}
+
+export function regionSlug(name) {
+  return String(name ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Parse ?region= for the Route Planner deep link. Accepts the slug ("south-central"),
+ * the region name ("South Central"), or "all". Missing, empty, or unknown values fall back
+ * to "all" (show all regions); invalid is true only for an unknown non-empty value.
+ */
+export function parseRouteRegion(search = "", regions = COVERAGE_REGIONS) {
+  const params = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+  if (!params.has("region")) return { region: "all", invalid: false, raw: null };
+  const raw = (params.get("region") || "").trim();
+  if (!raw || raw.toLowerCase() === "all" || raw.toLowerCase() === "all-regions") return { region: "all", invalid: false, raw };
+  const slug = regionSlug(raw);
+  const match = regions.find((r) => regionSlug(r) === slug);
+  return match ? { region: match, invalid: false, raw } : { region: "all", invalid: true, raw };
+}
+
+/**
+ * Route Planner region filter. regionOf(account) maps an account to its Coverage region.
+ * Returns the region's customers, the route stops inside it, and the route stops outside it
+ * (kept visible and numbered on the map, counted for the "N stops outside this region" note).
+ */
+export function routeRegionFilter(accounts, stops, region, regionOf) {
+  const zoomed = Boolean(region) && region !== "all";
+  const inRegion = zoomed ? accounts.filter((a) => regionOf(a) === region) : [...accounts];
+  const ids = new Set(inRegion.map((a) => a.id));
+  const stopsInside = zoomed ? stops.filter((s) => ids.has(s.id)) : [...stops];
+  const stopsOutside = zoomed ? stops.filter((s) => !ids.has(s.id)) : [];
+  const n = stopsOutside.length;
+  return {
+    zoomed,
+    inRegion,
+    stopsInside,
+    stopsOutside,
+    outsideCount: n,
+    outsideNote: n > 0 ? n + " stop" + (n === 1 ? "" : "s") + " outside this region" : "",
+  };
 }

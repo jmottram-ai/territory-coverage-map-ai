@@ -242,6 +242,13 @@
             <h2>Multi-Stop Field Route</h2>
             <span class="hint" id="route-summary-hint">Tap any customer dot for its briefing · add stops from Accounts &amp; Activity or the selector</span>
           </div>
+          <div class="route-region-row">
+            <label class="route-region-lbl">Region
+              <select id="route-region" aria-label="Zoom the route map to a region"><option value="all">All regions</option></select>
+            </label>
+            <span class="route-outside-note" id="route-outside-note" hidden></span>
+          </div>
+          <div class="map-zoom-bar" id="route-zoom-bar" hidden></div>
           <div class="map-wrap" id="route-map-wrap">
             <svg id="route-map" viewBox="0 0 975 610" role="img" aria-label="Field route map with customer locations and ordered stops"></svg>
           </div>
