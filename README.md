@@ -1,20 +1,24 @@
 # Field Sales: Territory Map & CRM
 
-**Live demo: <https://map.jmottram-ai.com>**
+A field sales app for equipment dealers. It puts the territory coverage map and the account record in one place, with five tabs: Coverage, Accounts & Activity, Route Planner, Follow-ups & Quotes, and a manager Scorecard. Tap a customer for a pre-visit briefing built for phones.
 
-An interactive coverage map for a heavy-equipment **parts & service territory**. See which accounts are leaking parts spend, falling behind on preventive maintenance, piling up service tickets, or going too long without a rep visit. Then let the AI advisor turn the slice you are looking at into a **prioritized call plan with a weekly field route**.
+**Live demo:** [https://map.jmottram-ai.com](https://map.jmottram-ai.com)
+**Portfolio:** [https://jmottram-ai.com](https://jmottram-ai.com)
+**Write-up:** [How the Field Sales app works for equipment dealer reps](https://jmottram-ai.com/tools/field-sales/)
+
+![Field Sales app moving from the coverage map through accounts, the route planner, and the manager scorecard](docs/demo.gif)
+
+Every account, contact, quote, and figure is synthetic. City locations use public geography so pins land in the right states.
 
 **Demo Mode is the default and costs $0 to run.** Anyone can try the live app with no API key. Visitors who want live LLM narrative can optionally bring their own OpenAI or Anthropic key (BYOK).
 
-> Every company, number, and note in this repo is synthetic. City coordinates are real public geography so the pins land on the right states; nothing describes a real business.
-
 ![Coverage map dashboard](docs/preview-desktop.png)
 
-## Field Sales suite (preview)
+## Field Sales suite
 
-The preview branch consolidates the territory coverage map with the field sales CRM into one app with five tabs: **Coverage**, **Accounts & Activity**, **Route Planner**, **Follow-ups & Quotes**, and **Scorecard** (manager view).
+The app combines the territory coverage map and the field sales CRM into one app with five tabs: **Coverage**, **Accounts & Activity**, **Route Planner**, **Follow-ups & Quotes**, and **Scorecard** (manager view).
 
-### Round 2 preview changes (Jason's review, mobile-first)
+### Mobile-first design
 
 - **Prominent navigation.** A labeled, icon tab bar with a clear active state sits directly under the header on desktop (sticky while scrolling). On phones it becomes a fixed bottom bar with five large thumb targets.
 - **Region zoom.** Choosing a coverage region (or a branch on Accounts & Activity) fits the map tightly to that area's customer locations. Every customer in the region is drawn as an equal, individually labeled marker (city labels on phones) instead of differently sized dots. A bar shows the count and a "Show all regions" reset.
@@ -100,7 +104,7 @@ The Worker has no database, KV, or stored secrets. Only `/api/*` runs the Worker
 | **Risk tier** | high ≥ 50 · medium ≥ 30 · low otherwise |
 | **Call priority** | 50% upside (vs. the biggest upside in the territory) + 50% risk score |
 
-## Run locally
+## Run it
 
 ~~~bash
 npm install
