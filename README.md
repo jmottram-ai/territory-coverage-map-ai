@@ -1,4 +1,4 @@
-# Territory & Aftermarket Coverage Map AI
+# Field Sales: Territory Map & CRM
 
 **Live demo: <https://map.jmottram-ai.com>**
 
@@ -9,6 +9,12 @@ An interactive coverage map for a heavy-equipment **parts & service territory**.
 > Every company, number, and note in this repo is synthetic. City coordinates are real public geography so the pins land on the right states; nothing describes a real business.
 
 ![Coverage map dashboard](docs/preview-desktop.png)
+
+## Field Sales suite (preview)
+
+The preview branch consolidates the territory coverage map with the field sales CRM into one app with four tabs: **Coverage**, **Accounts & Activity**, **Route Planner**, and **Scorecard**.
+
+The suite covers **26 accounts + 4 new prospects · 6 branches** (Midwest North, Midwest Central, Southeast Piedmont, Southeast Gulf, South Central, Mountain West). Those counts are computed from the dataset. The Coverage tab still maps the 26 customer accounts across the 4 coverage regions. Every address ZIP and phone area code is synthetic and matches the account's city and state.
 
 ## The problem
 
@@ -103,7 +109,7 @@ Needs Node 20+. The tests cover the dataset schema and bounds, scoring and prior
 public/            static UI: index.html, app.js, styles.css, us-map.json, shared filters.js + projection.js + fleet.js
 src/worker.js      Worker entry (delegates to api.js)
 src/api.js         routing, validation, /api/accounts, /api/analyze
-src/accounts.js    26 synthetic accounts across Midwest, Southeast, South Central, Mountain West
+src/accounts.js    26 synthetic accounts; the Field Sales suite adds 4 new prospects (30 records across 6 branches)
 src/scoring.js     risk, upside, priority
 src/brief.js       Demo Mode brief engine (priorities, plays, weekly route, callouts)
 src/live.js        BYOK provider calls + merge of model narrative into the brief

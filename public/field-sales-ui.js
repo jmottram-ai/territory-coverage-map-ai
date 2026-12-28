@@ -22,6 +22,8 @@ import {
   computeScorecard,
   parseCustomerUpload,
   parseView,
+  suiteCoverageLabel,
+  isPreviewTestQuote,
   buildAppUrl,
   canLogFieldActivity,
   canCloseQuote,
@@ -58,6 +60,9 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   const enrichedBase = baseAccounts.map((a) => enrichAccountCrm(a));
   const enrichedProspects = SYNTHETIC_PROSPECTS.map((p) => enrichAccountCrm(p));
   const defaultAccounts = [...enrichedBase, ...enrichedProspects];
+  const coverageLabel = suiteCoverageLabel(enrichedBase, enrichedProspects);
+  const suiteCountEl = $("suite-count");
+  if (suiteCountEl) suiteCountEl.textContent = coverageLabel;
 
   const saved = loadStorage();
   const crm = {
@@ -70,7 +75,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     activityOpen: false,
     uploadedAccounts: Array.isArray(saved?.uploadedAccounts) ? saved.uploadedAccounts : [],
     hiddenProspectIds: new Set(Array.isArray(saved?.hiddenProspectIds) ? saved.hiddenProspectIds : []),
-    quotes: Array.isArray(saved?.quotes) ? saved.quotes : buildSeedQuotes(defaultAccounts),
+    quotes: Array.isArray(saved?.quotes) ? saved.quotes.filter((q) => !isPreviewTestQuote(q)) : buildSeedQuotes(defaultAccounts),
     activities: Array.isArray(saved?.activities) ? saved.activities : buildSeedActivities(defaultAccounts),
     routeIds: Array.isArray(saved?.routeIds) ? saved.routeIds : [],
     feedback: "",
@@ -929,6 +934,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       .join("");
 
     root.innerHTML =
+      '<p class="sc-sub" id="sc-coverage-summary">' + esc(coverageLabel) + '</p>' +
       '<div class="sc-grid-3">' +
       '<section class="card sc-card"><h2>Revenue (YTD &amp; 90-Day Trend)</h2>' +
       '<div class="sc-big" id="sc-ytd">' +

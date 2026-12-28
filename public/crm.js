@@ -64,6 +64,58 @@ const LAST_NAMES = [
 const TITLES = [
   "Fleet Manager", "Parts & Shop Superintendent", "Equipment Director", "VP of Operations", "Maintenance Manager",
 ];
+
+// Plausible synthetic contact details that match each demo city: a real ZIP for the
+// metro and a real area code for that metro. Phone lines stay in the reserved 555-01xx range.
+export const CITY_LOCALITY = {
+  "Des Moines|IA": { zip: "50309", area: "515" },
+  "Omaha|NE": { zip: "68102", area: "402" },
+  "Indianapolis|IN": { zip: "46204", area: "317" },
+  "Milwaukee|WI": { zip: "53202", area: "414" },
+  "Minneapolis|MN": { zip: "55401", area: "612" },
+  "Columbus|OH": { zip: "43215", area: "614" },
+  "Kansas City|MO": { zip: "64106", area: "816" },
+  "Asheville|NC": { zip: "28801", area: "828" },
+  "Columbia|SC": { zip: "29201", area: "803" },
+  "Savannah|GA": { zip: "31401", area: "912" },
+  "Mobile|AL": { zip: "36602", area: "251" },
+  "Lexington|KY": { zip: "40507", area: "859" },
+  "Nashville|TN": { zip: "37203", area: "615" },
+  "Chattanooga|TN": { zip: "37402", area: "423" },
+  "Shreveport|LA": { zip: "71101", area: "318" },
+  "Houston|TX": { zip: "77002", area: "713" },
+  "San Antonio|TX": { zip: "78205", area: "210" },
+  "Fort Worth|TX": { zip: "76102", area: "817" },
+  "Oklahoma City|OK": { zip: "73102", area: "405" },
+  "Little Rock|AR": { zip: "72201", area: "501" },
+  "Denver|CO": { zip: "80202", area: "303" },
+  "Salt Lake City|UT": { zip: "84101", area: "801" },
+  "Boise|ID": { zip: "83702", area: "208" },
+  "Billings|MT": { zip: "59101", area: "406" },
+  "Albuquerque|NM": { zip: "87102", area: "505" },
+  "Cheyenne|WY": { zip: "82001", area: "307" },
+  "Waco|TX": { zip: "76701", area: "254" },
+  "Greensboro|NC": { zip: "27401", area: "336" },
+  "Colorado Springs|CO": { zip: "80903", area: "719" },
+};
+
+// Fallback when a visitor upload names a city that is not in the demo set.
+const STATE_LOCALITY = {
+  IA: { zip: "50301", area: "515" }, NE: { zip: "68101", area: "402" }, IN: { zip: "46201", area: "317" },
+  WI: { zip: "53201", area: "414" }, MN: { zip: "55401", area: "612" }, OH: { zip: "43201", area: "614" },
+  MO: { zip: "64101", area: "816" }, NC: { zip: "27601", area: "919" }, SC: { zip: "29201", area: "803" },
+  GA: { zip: "30301", area: "404" }, AL: { zip: "35201", area: "205" }, KY: { zip: "40501", area: "859" },
+  TN: { zip: "37201", area: "615" }, LA: { zip: "70112", area: "504" }, TX: { zip: "75201", area: "214" },
+  OK: { zip: "73101", area: "405" }, AR: { zip: "72201", area: "501" }, CO: { zip: "80201", area: "303" },
+  UT: { zip: "84101", area: "801" }, ID: { zip: "83701", area: "208" }, MT: { zip: "59101", area: "406" },
+  NM: { zip: "87101", area: "505" }, WY: { zip: "82001", area: "307" },
+};
+
+export function localityFor(city, state) {
+  const key = String(city || "").trim() + "|" + String(state || "").trim().toUpperCase();
+  return CITY_LOCALITY[key] || STATE_LOCALITY[String(state || "").trim().toUpperCase()] || { zip: "80202", area: "303" };
+}
+
 const STREETS = [
   "Industrial Pkwy", "Commerce Loop", "Quarry Rd", "Freight Way", "Foundry Blvd", "Haulage Ave", "Equipment Dr", "Service Rd",
 ];
@@ -128,6 +180,24 @@ export function canCloseQuote(role) {
   return role === "field";
 }
 
+
+// Header / scorecard coverage line, derived from the dataset so it cannot drift from the filters.
+export function suiteCoverageLabel(accounts, prospects) {
+  const acctN = accounts.length;
+  const prospectN = prospects.length;
+  const branches = new Set([...accounts, ...prospects].map((a) => branchForAccount(a)));
+  const prospectWord = prospectN === 1 ? "new prospect" : "new prospects";
+  const branchWord = branches.size === 1 ? "branch" : "branches";
+  return acctN + " accounts + " + prospectN + " " + prospectWord + " · " + branches.size + " " + branchWord;
+}
+
+// Drop QA leftovers that were saved in a visitor's browser during preview review.
+export function isPreviewTestQuote(quote) {
+  const id = String(quote?.id || "");
+  const desc = String(quote?.description || "");
+  return id === "Q-2612-600" || /preview\s*test/i.test(desc);
+}
+
 export function branchForAccount(account) {
   if (account.branchTerritory) return account.branchTerritory;
   if (account.state && STATE_BRANCH[account.state]) return STATE_BRANCH[account.state];
@@ -151,12 +221,11 @@ export function enrichAccountCrm(account) {
   const branchTerritory = branchForAccount(account);
   const contactName = account.contactName || (pick(rand, FIRST_NAMES) + " " + pick(rand, LAST_NAMES));
   const contactTitle = account.contactTitle || pick(rand, TITLES);
-  const area = 200 + (hash32(account.id + ":area") % 700);
-  const line = String(100 + (hash32(account.id + ":phone") % 900)).padStart(3, "0");
-  const contactPhone = account.contactPhone || ("(" + area + ") 555-0" + line);
+  const locality = localityFor(account.city, account.state);
+  const line = String(100 + (hash32(account.id + ":phone") % 100)).padStart(3, "0");
+  const contactPhone = account.contactPhone || ("(" + locality.area + ") 555-0" + line);
   const streetNum = 110 + (hash32(account.id + ":addr") % 8800);
-  const zip = String(10000 + (hash32(account.id + ":zip") % 89000));
-  const address = account.address || (streetNum + " " + pick(rand, STREETS) + ", " + account.city + ", " + account.state + " " + zip);
+  const address = account.address || (streetNum + " " + pick(rand, STREETS) + ", " + account.city + ", " + account.state + " " + locality.zip);
 
   const isProspect = Boolean(account.isProspect);
   const baseAnnual = isProspect

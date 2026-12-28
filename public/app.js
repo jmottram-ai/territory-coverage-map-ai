@@ -59,7 +59,6 @@ async function init() {
   state.maxGap = Math.max(...state.all.map((a) => a.walletGap));
   state.minGap = Math.min(...state.all.map((a) => a.walletGap));
   state.maxTix = Math.max(...state.all.map((a) => a.openTickets));
-  $("acct-count").textContent = state.all.length;
   for (const r of REGIONS) $("f-region").insertAdjacentHTML("beforeend", '<option value="' + esc(r) + '">' + esc(r) + "</option>");
   for (const e of EQUIPMENT) $("f-equipment").insertAdjacentHTML("beforeend", '<option value="' + e.key + '">' + e.label.replace(/s$/, "") + "-heavy fleets</option>");
   const top = [...state.all].sort((a, b) => b.priorityScore - a.priorityScore)[0];
