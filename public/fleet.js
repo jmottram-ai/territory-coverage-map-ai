@@ -222,6 +222,34 @@ export function triageTicketsUrl(account) {
   );
 }
 
+/**
+ * Shared split of an account's open count into triage tickets still open and work orders
+ * already opened. Must match service-ticket-triage-ai src/queue.ts splitOpenCount.
+ */
+export function splitOpenCount(openCount) {
+  const n = Math.max(0, Math.floor(Number(openCount) || 0));
+  if (n <= 1) return { open: n, tickets: n, workOrders: 0 };
+  const workOrders = Math.max(1, Math.round(n / 3));
+  return { open: n, tickets: n - workOrders, workOrders };
+}
+
+export function openBreakdownLabel(openCount) {
+  const b = splitOpenCount(openCount);
+  return (
+    b.tickets + " ticket" + (b.tickets === 1 ? "" : "s") +
+    " · " +
+    b.workOrders + " work order" + (b.workOrders === 1 ? "" : "s")
+  );
+}
+
+/** Account id requested by ?account=<id> (or legacy #acct=<id>), sanitized to a slug. */
+export function requestedAccountId(search, hash) {
+  const q = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+  const h = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+  const raw = String(q.get("account") || h.get("acct") || "").trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(raw) ? raw : null;
+}
+
 /** Simulated public-record block for the Fleet & Public Account Profile drawer. */
 export function buildPublicProfile(account) {
   const rand = rng(hash32(account.id + ":public"));
