@@ -1,6 +1,6 @@
 import { filterAccounts, summarize, REGIONS, EQUIPMENT } from "/filters.js";
 import { project } from "/projection.js";
-import { buildFleetProfile, triageTicketsUrl } from "/fleet.js";
+import { buildFleetProfile, triageTicketsUrl, openBreakdownLabel, requestedAccountId } from "/fleet.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -63,11 +63,18 @@ async function init() {
   for (const e of EQUIPMENT) $("f-equipment").insertAdjacentHTML("beforeend", '<option value="' + e.key + '">' + e.label.replace(/s$/, "") + "-heavy fleets</option>");
   const top = [...state.all].sort((a, b) => b.priorityScore - a.priorityScore)[0];
   const hash = new URLSearchParams(location.hash.slice(1));
-  state.selectedId = state.all.find((a) => a.id === hash.get("acct"))?.id || top.id;
+  const requested = requestedAccountId(location.search, location.hash);
+  state.selectedId = state.all.find((a) => a.id === requested)?.id || top.id;
+  state.focusRequested = !!requested && state.selectedId === requested;
   buildStaticMap();
   bind();
   render();
   if (hash.has("brief")) { await runBrief(); $("advisor").scrollIntoView({ block: "start" }); }
+  else if (state.focusRequested) {
+    const row = document.querySelector('#tbody tr[data-id="' + state.selectedId + '"]');
+    if (row) row.scrollIntoView({ block: "nearest" });
+    if (window.matchMedia("(max-width: 900px)").matches) $("panel").scrollIntoView({ block: "start" });
+  }
 }
 
 function buildStaticMap() {
@@ -185,7 +192,8 @@ function showTip(a, e) {
     '<div class="row"><span>Risk</span><span class="risk ' + a.riskTier + '">' + a.riskTier + "</span></div>" +
     '<div class="row"><span>Parts Opportunity</span><b>' + usd(a.walletGap) + "</b></div>" +
     '<div class="row"><span>Parts capture</span><b>' + a.partsCapturePct + "%</b></div>" +
-    '<div class="row"><span>Open tickets</span><b>' + a.openTickets + "</b></div>";
+    '<div class="row"><span>Open tickets</span><b>' + a.openTickets + "</b></div>" +
+    '<div class="row"><span></span><span class="tl">' + esc(openBreakdownLabel(a.openTickets)) + "</span></div>";
   t.hidden = false;
   const box = $("map-wrap").getBoundingClientRect();
   let x = e.clientX - box.left + 14, y = e.clientY - box.top + 14;
@@ -212,6 +220,7 @@ function renderPanel() {
       '<button type="button" class="m m-action" id="open-fleet" aria-haspopup="dialog" aria-controls="fleet-drawer" aria-expanded="' + (state.fleetOpen ? "true" : "false") + '"><div class="l">Fleet size</div><div class="v">' + a.fleetSize + ' units</div><div class="hint-inline">View roster</div></button>' +
       '<a class="m m-action m-ext" id="open-tickets" href="' + esc(ticketsHref) + '" target="_blank" rel="noopener noreferrer"><div class="l">Open tickets</div><div class="v">' + a.openTickets + ' <span class="ext" aria-hidden="true">↗</span></div><div class="hint-inline">Open in triage</div></a>' +
       m("PM compliance", a.pmCompliancePct + "%") + "</div>" +
+    '<div class="open-breakdown" id="open-breakdown">Open tickets: ' + a.openTickets + ' · ' + esc(openBreakdownLabel(a.openTickets)) + ' in the triage queue</div>' +
     '<div><h3>Parts capture ' + a.partsCapturePct + "% → target " + a.targetCapturePct + '%</h3><div class="bar-track"><div class="bar-fill" style="width:' + a.partsCapturePct + '%"></div><div class="bar-target" style="left:' + a.targetCapturePct + '%"></div></div></div>' +
     '<div><h3>Equipment mix</h3><div class="mix">' + mix + '</div><div class="mixlegend">' + mixLegend + "</div></div>" +
     '<div><h3>Risk signals · last visit ' + a.daysSinceVisit + " days ago</h3><ul class=\"signals\">" + signals + "</ul></div>" +
