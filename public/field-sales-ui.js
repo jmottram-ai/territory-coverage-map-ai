@@ -763,7 +763,6 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
         bar.innerHTML =
           "<span><b>" + esc(crm.routeRegion) + "</b> · " + filter.inRegion.length + " customer location" + (filter.inRegion.length === 1 ? "" : "s") +
           " shown · tap a marker for the customer briefing" +
-          (filter.outsideNote ? ' · <span class="route-outside-inline">' + esc(filter.outsideNote) + "</span>" : "") +
           "</span>" +
           '<button type="button" class="ghost btn-sm" id="route-zoom-reset">Show all regions</button>';
       }
@@ -1339,6 +1338,8 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     crm.briefingExpanded = false;
     const el = $("briefing");
     if (el) el.hidden = true;
+    const headToggle = $("briefing-route-toggle");
+    if (headToggle) headToggle.hidden = true;
     document.body.classList.remove("briefing-open");
     renderRouteView();
   }
@@ -1532,10 +1533,21 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       setView("crm");
       if (window.matchMedia("(max-width: 760px)").matches) $("crm-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    $("brief-toggle-route")?.addEventListener("click", () => {
+    const onToggleRoute = () => {
       toggleRouteStop(acct.id);
       renderBriefing();
-    });
+    };
+    $("brief-toggle-route")?.addEventListener("click", onToggleRoute);
+    const headToggle = $("briefing-route-toggle");
+    if (headToggle) {
+      const onRoute = snap.routeIndex >= 0;
+      headToggle.hidden = false;
+      headToggle.textContent = onRoute ? "✓ On route" : "+ Route";
+      headToggle.classList.toggle("on-route", onRoute);
+      headToggle.setAttribute("aria-pressed", onRoute ? "true" : "false");
+      headToggle.setAttribute("aria-label", onRoute ? "On route (Stop #" + (snap.routeIndex + 1) + "). Remove " + acct.name + " from route" : "Add " + acct.name + " to route");
+      headToggle.onclick = onToggleRoute;
+    }
   }
 
   function renderNearMe() {

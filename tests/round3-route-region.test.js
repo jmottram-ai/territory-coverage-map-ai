@@ -98,3 +98,23 @@ test("Route Planner has the region selector, zoom bar, and outside-region note; 
   assert.match(APP, /layoutRegionLabels\(list/);
   assert.doesNotMatch(APP, /cands\.find/, "Coverage label placement should not be duplicated in app.js");
 });
+
+const UI_SRC = readFileSync(new URL("../public/field-sales-ui.js", import.meta.url), "utf8");
+
+test("outside-region note renders once, as the amber chip next to the region selector", () => {
+  assert.equal((HTML.match(/id="route-outside-note"/g) || []).length, 1);
+  assert.doesNotMatch(UI_SRC, /route-outside-inline/);
+  const bar = UI_SRC.slice(UI_SRC.indexOf("function renderRouteRegionControls"), UI_SRC.indexOf("function setRouteRegion"));
+  assert.doesNotMatch(bar.slice(bar.indexOf('bar.innerHTML')), /outsideNote/);
+});
+
+test("briefing header has a compact route toggle that shares the lower button's handler", () => {
+  assert.match(HTML, /id="briefing-route-toggle"/);
+  const head = HTML.slice(HTML.indexOf('class="briefing-head-btns"'), HTML.indexOf('id="briefing-close"'));
+  assert.ok(head.includes('id="briefing-route-toggle"'), "toggle sits in the header button group before Close");
+  assert.match(UI_SRC, /headToggle\.textContent = onRoute \? "✓ On route" : "\+ Route"/);
+  assert.match(UI_SRC, /headToggle\.setAttribute\("aria-label"/);
+  assert.match(UI_SRC, /\$\("brief-toggle-route"\)\?\.addEventListener\("click", onToggleRoute\)/);
+  assert.match(UI_SRC, /headToggle\.onclick = onToggleRoute/);
+  assert.match(UI_SRC, /id="brief-toggle-route"/, "lower route button is kept");
+});
