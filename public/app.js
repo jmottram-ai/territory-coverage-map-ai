@@ -1,6 +1,7 @@
 import { filterAccounts, summarize, REGIONS, EQUIPMENT } from "/filters.js";
 import { project } from "/projection.js";
 import { buildFleetProfile, triageTicketsUrl, openBreakdownLabel, requestedAccountId } from "/fleet.js";
+import { initFieldSalesSuite } from "/field-sales-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -69,6 +70,17 @@ async function init() {
   buildStaticMap();
   bind();
   render();
+  initFieldSalesSuite({
+    baseAccounts: state.all,
+    mapData: state.map,
+    initialAccountId: state.focusRequested ? state.selectedId : null,
+    onSelectCoverageAccount: (id) => {
+      if (state.all.some((a) => a.id === id)) {
+        state.selectedId = id;
+        render();
+      }
+    },
+  });
   if (hash.has("brief")) { await runBrief(); $("advisor").scrollIntoView({ block: "start" }); }
   else if (state.focusRequested) {
     const row = document.querySelector('#tbody tr[data-id="' + state.selectedId + '"]');
