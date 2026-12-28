@@ -3,111 +3,304 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Territory Coverage Map AI · Jason Mottram</title>
-  <meta name="description" content="A territory coverage map for heavy-equipment parts and service: which accounts are slipping, where PMs are overdue, and a weekly call plan. Built by Jason Mottram on synthetic data." />
+  <title>Field Sales App for Equipment Dealers | Jason Mottram</title>
+  <meta name="description" content="Field sales app for equipment dealers: territory coverage map, accounts and activity, route planner, follow-ups and quotes, and a manager scorecard." />
+  <link rel="canonical" href="https://map.jmottram-ai.com/" />
   <!-- Open Graph / LinkedIn link preview -->
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Jason Mottram · Applied AI Portfolio" />
   <meta property="og:url" content="https://map.jmottram-ai.com/" />
-  <meta property="og:title" content="Territory Coverage Map AI · Jason Mottram" />
-  <meta property="og:description" content="A territory coverage map for heavy-equipment parts and service: which accounts are slipping, where PMs are overdue, and a weekly call plan. Built by Jason Mottram on synthetic data." />
+  <meta property="og:title" content="Field Sales App for Equipment Dealers | Jason Mottram" />
+  <meta property="og:description" content="Field sales app for equipment dealers: territory coverage map, accounts and activity, route planner, follow-ups and quotes, and a manager scorecard." />
   <meta property="og:image" content="https://map.jmottram-ai.com/og-preview.png" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Territory &amp; Aftermarket Coverage Map AI · Prioritization Advisor live demo" />
-  <meta property="og:site_name" content="Jason Mottram · Applied AI Portfolio" />
+  <meta property="og:image:alt" content="Field Sales app with territory map, account tabs, and route planner" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Territory Coverage Map AI · Jason Mottram" />
-  <meta name="twitter:description" content="A territory coverage map for heavy-equipment parts and service: which accounts are slipping, where PMs are overdue, and a weekly call plan. Built by Jason Mottram on synthetic data." />
+  <meta name="twitter:title" content="Field Sales App for Equipment Dealers | Jason Mottram" />
+  <meta name="twitter:description" content="Field sales app for equipment dealers: territory coverage map, accounts and activity, route planner, follow-ups and quotes, and a manager scorecard." />
   <meta name="twitter:image" content="https://map.jmottram-ai.com/og-preview.png" />
+  <meta name="twitter:image:alt" content="Field Sales app with territory map, account tabs, and route planner" />
   <meta name="author" content="Jason Mottram" />
-  <link rel="canonical" href="https://map.jmottram-ai.com/" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    "name": "Territory Coverage Map AI",
+    "name": "Field Sales: Territory Map & CRM",
+    "alternateName": "Field Sales App for Equipment Dealers",
     "url": "https://map.jmottram-ai.com/",
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Web",
-    "description": "A territory coverage map for heavy-equipment parts and service: which accounts are slipping, where PMs are overdue, and a weekly call plan. Built by Jason Mottram on synthetic data.",
-    "author": {
-      "@type": "Person",
-      "name": "Jason Mottram",
-      "url": "https://jmottram-ai.com/"
-    },
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    }
+    "description": "A field sales app for equipment dealers with five tabs: territory coverage map, accounts and activity, route planner, follow-ups and quotes, and a manager scorecard, plus a phone-first pre-visit briefing. Synthetic data.",
+    "featureList": [
+      "Coverage: dealer territory coverage map with filters and a weekly call plan",
+      "Accounts & Activity: account status, quotes, visits, and follow-ups",
+      "Route Planner: multi-stop field route with maps export",
+      "Follow-ups & Quotes: working list of follow-ups and the quote log",
+      "Scorecard: manager view by branch and rep",
+      "Pre-visit briefing for each customer, built for phones"
+    ],
+    "author": { "@type": "Person", "@id": "https://jmottram-ai.com/#jason", "name": "Jason Mottram", "url": "https://jmottram-ai.com/" },
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b1220'/%3E%3Ccircle cx='16' cy='14' r='6' fill='none' stroke='%2338bdf8' stroke-width='3'/%3E%3Cpath d='M16 28l-7-9h14z' fill='%2338bdf8'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F2547'/%3E%3Ccircle cx='16' cy='14' r='6' fill='none' stroke='%232563EB' stroke-width='3'/%3E%3Cpath d='M16 28l-7-9h14z' fill='%2338bdf8'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="13" r="6" fill="none" stroke="#38bdf8" stroke-width="3"/><path d="M16 28l-7-9h14z" fill="#38bdf8"/></svg></div>
-      <div>
-        <h1>Territory &amp; Aftermarket Coverage Map</h1>
-        <p class="sub">Parts &amp; service territory prioritization · <span id="acct-count">26</span> synthetic accounts · 4 regions</p>
+    <div class="topbar-main">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><circle cx="16" cy="13" r="6" fill="none" stroke="#60a5fa" stroke-width="3"/><path d="M16 28l-7-9h14z" fill="#2563EB"/></svg></div>
+        <div>
+          <h1>Field Sales: Territory Map &amp; CRM</h1>
+          <p class="sub">Territory coverage, field CRM, route planning &amp; scorecard · <span id="suite-count">26 accounts + 4 new prospects · 6 branches</span></p>
+        </div>
       </div>
-    </div>
-    <div class="badges">
-      <a class="badge badge-home" href="https://jmottram-ai.com" aria-label="Back to jmottram-ai.com home">← jmottram-ai.com</a>
-      <span class="badge badge-demo" title="Demo Mode is deterministic and costs nothing to run">Demo Mode · $0</span>
-      <a class="badge badge-link" href="https://github.com/jmottram-ai/territory-coverage-map-ai" target="_blank" rel="noopener">GitHub</a>
+      <div class="topbar-right">
+        <div class="role-switch" role="group" aria-label="Demo role switcher">
+          <span class="role-lbl">Role</span>
+          <div class="seg seg-role" id="role-switcher">
+            <button type="button" data-role="field" class="active">Field Sales Rep</button>
+            <button type="button" data-role="inside">Inside Sales — Quotes Only</button>
+          </div>
+        </div>
+        <div class="badges">
+          <button type="button" id="reset-demo-data" class="badge badge-reset" title="Restore seeded synthetic quotes, visits, routes, and prospects">Reset demo data</button>
+          <a class="badge badge-home" href="https://jmottram-ai.com" aria-label="Back to jmottram-ai.com home">← jmottram-ai.com</a>
+          <a class="badge badge-link" href="https://jmottram-ai.com/tools/field-sales/">How this works</a>
+          <span class="badge badge-demo" title="Demo Mode is deterministic and costs nothing to run">Demo Mode · $0</span>
+          <a class="badge badge-link" href="https://github.com/jmottram-ai/territory-coverage-map-ai" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </div>
     </div>
   </header>
 
+  <!-- View navigation: sticky under the header on desktop, fixed bottom bar on phones (outside the header so backdrop-filter does not trap it) -->
+  <nav class="tabbar" id="app-tabs" role="tablist" aria-label="Field Sales views">
+    <span class="tabbar-label" aria-hidden="true">Views</span>
+    <button type="button" role="tab" id="tab-coverage" data-view="coverage" aria-selected="true" aria-controls="view-coverage" class="tab-btn active"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z"/><path d="M9 4v13M15 6.5v13"/></svg></span><span class="tab-label tab-label-full">Coverage</span><span class="tab-label tab-label-short">Coverage</span></button>
+    <button type="button" role="tab" id="tab-crm" data-view="crm" aria-selected="false" aria-controls="view-crm" class="tab-btn"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.4.2 4 1.8 4.5 4.3"/></svg></span><span class="tab-label tab-label-full">Accounts &amp; Activity</span><span class="tab-label tab-label-short">Accounts</span></button>
+    <button type="button" role="tab" id="tab-routes" data-view="routes" aria-selected="false" aria-controls="view-routes" class="tab-btn"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2.3"/><circle cx="18" cy="6" r="2.3"/><path d="M8 17c5 0 3-5 6-6.5S15 7 15.8 6.8"/></svg></span><span class="tab-label tab-label-full">Route Planner</span><span class="tab-label tab-label-short">Routes</span> <span class="tab-pill" id="route-count-pill">0</span></button>
+    <button type="button" role="tab" id="tab-followups" data-view="followups" aria-selected="false" aria-controls="view-followups" class="tab-btn"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4M8.5 15l2.2 2.2 4.3-4.4"/></svg></span><span class="tab-label tab-label-full">Follow-ups &amp; Quotes</span><span class="tab-label tab-label-short">Follow-ups</span> <span class="tab-pill" id="followups-count-pill">0</span></button>
+    <button type="button" role="tab" id="tab-scorecard" data-view="scorecard" aria-selected="false" aria-controls="view-scorecard" class="tab-btn"><span class="tab-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span class="tab-label tab-label-full">Scorecard <span class="tab-role">Manager</span></span><span class="tab-label tab-label-short">Scorecard</span></button>
+    </nav>
+
   <main>
-    <section class="kpis" id="kpis" aria-label="Key metrics for the filtered territory"></section>
+    <div id="role-banner" class="role-banner" hidden></div>
 
-    <section class="filters" aria-label="Filters">
-      <label>Region
-        <select id="f-region"><option value="all">All regions</option></select>
-      </label>
-      <label>Risk level
-        <select id="f-risk">
-          <option value="all">All risk levels</option>
-          <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
-        </select>
-      </label>
-      <label>Equipment focus
-        <select id="f-equipment"><option value="all">All equipment</option></select>
-      </label>
-      <label class="grow">Search
-        <input id="f-search" type="search" placeholder="Account, city, state…" autocomplete="off" />
-      </label>
-      <div class="colorby" role="group" aria-label="Color pins by">
-        <span class="lbl">Color by</span>
-        <div class="seg" id="colorby">
-          <button type="button" data-metric="risk" class="active">Risk Level</button>
-          <button type="button" data-metric="gap">Parts Opportunity</button>
-          <button type="button" data-metric="tickets">Open Tickets</button>
+    <!-- TAB 1: COVERAGE (unchanged executive map lens) -->
+    <div id="view-coverage" class="tab-panel" role="tabpanel" aria-labelledby="tab-coverage">
+      <section class="kpis" id="kpis" aria-label="Key metrics for the filtered territory"></section>
+
+      <section class="filters" aria-label="Filters">
+        <label>Region
+          <select id="f-region"><option value="all">All regions</option></select>
+        </label>
+        <label>Risk level
+          <select id="f-risk">
+            <option value="all">All risk levels</option>
+            <option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option>
+          </select>
+        </label>
+        <label>Equipment focus
+          <select id="f-equipment"><option value="all">All equipment</option></select>
+        </label>
+        <label class="grow">Search
+          <input id="f-search" type="search" placeholder="Account, city, state…" autocomplete="off" />
+        </label>
+        <div class="colorby" role="group" aria-label="Color pins by">
+          <span class="lbl">Color by</span>
+          <div class="seg" id="colorby">
+            <button type="button" data-metric="risk" class="active">Risk Level</button>
+            <button type="button" data-metric="gap">Parts Opportunity</button>
+            <button type="button" data-metric="tickets">Open Tickets</button>
+          </div>
         </div>
-      </div>
-      <button type="button" id="reset" class="ghost">Reset</button>
-    </section>
+        <button type="button" id="reset" class="ghost">Reset</button>
+      </section>
 
-    <section class="grid">
-      <div class="card map-card">
+      <section class="grid">
+        <div class="card map-card">
+          <div class="card-head">
+            <h2>Coverage Map</h2>
+            <div class="legend" id="legend"></div>
+          </div>
+          <div class="map-zoom-bar" id="coverage-zoom-bar" hidden></div>
+          <div class="map-wrap" id="map-wrap">
+            <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of the contiguous United States with account pins"></svg>
+            <div id="tooltip" class="tooltip" hidden></div>
+            <div class="map-empty" id="map-empty" hidden>No accounts match these filters.</div>
+          </div>
+        </div>
+
+        <aside class="card panel" id="panel" aria-live="polite"></aside>
+      </section>
+
+      <section class="card advisor" id="advisor">
         <div class="card-head">
-          <h2>Coverage Map</h2>
-          <div class="legend" id="legend"></div>
+          <h2>AI Territory Prioritization &amp; Weekly Call-Plan Advisor</h2>
+          <span class="hint" id="advisor-scope"></span>
         </div>
-        <div class="map-wrap" id="map-wrap">
-          <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of the contiguous United States with account pins"></svg>
-          <div id="tooltip" class="tooltip" hidden></div>
-          <div class="map-empty" id="map-empty" hidden>No accounts match these filters.</div>
+        <div class="advisor-controls">
+          <div class="seg" id="mode" role="group" aria-label="Advisor mode">
+            <button type="button" data-mode="demo" class="active">Demo Mode · $0</button>
+            <button type="button" data-mode="live">Live AI · bring your own key</button>
+          </div>
+          <div class="live-fields" id="live-fields" hidden>
+            <label>Provider
+              <select id="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
+            </label>
+            <label class="grow">API key
+              <input id="apikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…  (used once, in memory only)" />
+            </label>
+            <label><span>Model <span class="opt">(optional)</span></span>
+              <input id="model" type="text" autocomplete="off" spellcheck="false" placeholder="provider default" />
+            </label>
+          </div>
+          <label class="grow focus"><span>Focus question <span class="opt">(optional)</span></span>
+            <input id="focus" type="text" maxlength="500" placeholder="e.g. Where should I spend my week if the Gulf Coast storm season starts early?" />
+          </label>
+          <button type="button" id="run" class="primary">Generate brief</button>
+        </div>
+        <p class="note">Optional free text is PII-scrubbed server-side before it reaches any model. Demo Mode never calls a model.</p>
+        <p class="note" id="live-note" hidden>Your key is sent only with this request, used for one call to your provider, and never stored or logged. Account data is synthetic; free text is PII-scrubbed server-side first.</p>
+        <div id="brief" class="brief" aria-live="polite">
+          <p class="placeholder">Filter the territory, then generate a brief: top priority accounts with dollar upside, recovery plays, a weekly field route, and executive risk callouts.</p>
+        </div>
+      </section>
+
+      <section class="card table-card">
+        <div class="card-head">
+          <h2>Accounts</h2>
+          <span class="hint">Click a column to sort · click a row to inspect</span>
+        </div>
+        <div class="table-scroll">
+          <table id="table">
+            <thead><tr id="thead"></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 2: ACCOUNTS & ACTIVITY (CRM) -->
+    <div id="view-crm" class="tab-panel" role="tabpanel" aria-labelledby="tab-crm" hidden>
+      <section class="card crm-toolbar" aria-label="CRM filters and customer upload">
+        <div class="crm-filter-row">
+          <div class="pill-group" id="crm-status-pills" role="group" aria-label="Filter by account status"></div>
+          <div class="pill-group" id="crm-branch-pills" role="group" aria-label="Filter by branch territory"></div>
+        </div>
+        <div class="crm-tools-row">
+          <label class="grow crm-search-lbl">Search accounts
+            <input id="crm-search" type="search" placeholder="Name, contact, city, branch…" autocomplete="off" />
+          </label>
+          <div class="upload-wrap">
+            <label class="btn-outline upload-btn" for="crm-upload-input">Upload CSV / JSON</label>
+            <input id="crm-upload-input" type="file" accept=".csv,.json,text/csv,application/json" hidden />
+            <button type="button" id="crm-sample-csv" class="ghost">Sample CSV</button>
+          </div>
+          <span id="crm-upload-status" class="upload-status" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="grid crm-grid">
+        <div class="crm-left-col">
+          <div class="card map-card">
+            <div class="card-head">
+              <h2>Account Status Map</h2>
+              <div class="legend" id="crm-legend">
+                <span class="item"><span class="dot dot-active"></span>Active</span>
+                <span class="item"><span class="dot dot-slow"></span>Slow</span>
+                <span class="item"><span class="dot dot-new"></span>New Prospect</span>
+              </div>
+            </div>
+            <div class="map-wrap" id="crm-map-wrap">
+              <svg id="crm-map" viewBox="0 0 975 610" role="img" aria-label="Field Sales CRM map colored by Active, Slow, and New status"></svg>
+              <div id="crm-tooltip" class="tooltip" hidden></div>
+              <div class="map-empty" id="crm-map-empty" hidden>No accounts match these CRM filters.</div>
+            </div>
+            <div class="map-zoom-bar" id="crm-zoom-bar" hidden></div>
+          </div>
+
+          <div class="card crm-list-card">
+            <div class="card-head">
+              <h2>Filtered Accounts <span class="hint" id="crm-list-count"></span></h2>
+              <span class="hint">Click any row or pin to open customer card</span>
+            </div>
+            <div id="crm-account-list" class="crm-account-list"></div>
+          </div>
+        </div>
+
+        <aside class="card panel crm-panel" id="crm-panel" aria-live="polite"></aside>
+      </section>
+    </div>
+
+    <!-- TAB 3: ROUTE PLANNER -->
+    <div id="view-routes" class="tab-panel" role="tabpanel" aria-labelledby="tab-routes" hidden>
+      <section class="grid route-grid">
+        <div class="card map-card">
+          <div class="card-head">
+            <h2>Multi-Stop Field Route</h2>
+            <span class="hint" id="route-summary-hint">Tap any customer dot for its briefing · add stops from Accounts &amp; Activity or the selector</span>
+          </div>
+          <div class="route-region-row">
+            <label class="route-region-lbl">Region
+              <select id="route-region" aria-label="Zoom the route map to a region"><option value="all">All regions</option></select>
+            </label>
+            <span class="route-outside-note" id="route-outside-note" hidden></span>
+          </div>
+          <div class="map-zoom-bar" id="route-zoom-bar" hidden></div>
+          <div class="map-wrap" id="route-map-wrap">
+            <svg id="route-map" viewBox="0 0 975 610" role="img" aria-label="Field route map with customer locations and ordered stops"></svg>
+          </div>
+          <div class="near-me" id="near-me">
+            <div class="near-me-head">
+              <label>Near me <span class="opt">(simulated location)</span>
+                <select id="near-me-location" aria-label="Simulated rep location"></select>
+              </label>
+              <span class="hint">Tap a nearby account to open its briefing</span>
+            </div>
+            <div class="near-me-list" id="near-me-list"></div>
+          </div>
+        </div>
+
+        <aside class="card panel route-panel" id="route-panel" aria-live="polite"></aside>
+      </section>
+    </div>
+
+    <!-- TAB 4: FOLLOW-UPS & QUOTES -->
+    <div id="view-followups" class="tab-panel" role="tabpanel" aria-labelledby="tab-followups" hidden>
+      <div id="followups-root" class="scorecard-root" aria-live="polite"></div>
+    </div>
+
+    <!-- TAB 5: SCORECARD (manager view) -->
+    <div id="view-scorecard" class="tab-panel" role="tabpanel" aria-labelledby="tab-scorecard" hidden>
+      <div id="scorecard-root" class="scorecard-root" aria-live="polite"></div>
+    </div>
+
+    <!-- Customer briefing card: side panel on desktop, expandable bottom sheet on mobile (non-modal) -->
+    <aside id="briefing" class="briefing" role="dialog" aria-modal="false" aria-labelledby="briefing-title" hidden>
+      <div class="briefing-grip">
+        <button type="button" class="briefing-handle" id="briefing-expand" aria-label="Expand briefing to full height" aria-expanded="false"><span></span></button>
+      </div>
+      <div class="briefing-head">
+        <div class="briefing-head-text">
+          <p class="drawer-kicker" id="briefing-kicker">Pre-visit briefing</p>
+          <h2 id="briefing-title">Customer</h2>
+          <div class="briefing-loc" id="briefing-loc"></div>
+        </div>
+        <div class="briefing-head-btns">
+          <button type="button" class="drawer-close briefing-route-toggle" id="briefing-route-toggle" aria-pressed="false" hidden>+ Route</button>
+          <button type="button" class="drawer-close briefing-expand-btn" id="briefing-expand-2" aria-expanded="false">Expand</button>
+          <button type="button" class="drawer-close" id="briefing-close" aria-label="Close customer briefing">Close</button>
         </div>
       </div>
+      <div class="briefing-body" id="briefing-body"></div>
+    </aside>
 
-      <aside class="card panel" id="panel" aria-live="polite"></aside>
-    </section>
-
+    <!-- Fleet & Public Account Profile Drawer (Coverage tab) -->
     <div id="fleet-drawer" class="drawer" hidden>
       <div class="drawer-backdrop" id="fleet-backdrop"></div>
       <div class="drawer-panel" id="fleet-panel" role="dialog" aria-modal="true" aria-labelledby="fleet-title" tabindex="-1">
@@ -121,56 +314,10 @@
         <div id="fleet-body" class="drawer-body"></div>
       </div>
     </div>
-
-    <section class="card advisor" id="advisor">
-      <div class="card-head">
-        <h2>AI Territory Prioritization &amp; Weekly Call-Plan Advisor</h2>
-        <span class="hint" id="advisor-scope"></span>
-      </div>
-      <div class="advisor-controls">
-        <div class="seg" id="mode" role="group" aria-label="Advisor mode">
-          <button type="button" data-mode="demo" class="active">Demo Mode · $0</button>
-          <button type="button" data-mode="live">Live AI · bring your own key</button>
-        </div>
-        <div class="live-fields" id="live-fields" hidden>
-          <label>Provider
-            <select id="provider"><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option></select>
-          </label>
-          <label class="grow">API key
-            <input id="apikey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…  (used once, in memory only)" />
-          </label>
-          <label><span>Model <span class="opt">(optional)</span></span>
-            <input id="model" type="text" autocomplete="off" spellcheck="false" placeholder="provider default" />
-          </label>
-        </div>
-        <label class="grow focus"><span>Focus question <span class="opt">(optional)</span></span>
-          <input id="focus" type="text" maxlength="500" placeholder="e.g. Where should I spend my week if the Gulf Coast storm season starts early?" />
-        </label>
-        <button type="button" id="run" class="primary">Generate brief</button>
-      </div>
-      <p class="note">Optional free text is PII-scrubbed server-side before it reaches any model. Demo Mode never calls a model.</p>
-      <p class="note" id="live-note" hidden>Your key is sent only with this request, used for one call to your provider, and never stored or logged. Account data is synthetic; free text is PII-scrubbed server-side first.</p>
-      <div id="brief" class="brief" aria-live="polite">
-        <p class="placeholder">Filter the territory, then generate a brief: top priority accounts with dollar upside, recovery plays, a weekly field route, and executive risk callouts.</p>
-      </div>
-    </section>
-
-    <section class="card table-card">
-      <div class="card-head">
-        <h2>Accounts</h2>
-        <span class="hint">Click a column to sort · click a row to inspect</span>
-      </div>
-      <div class="table-scroll">
-        <table id="table">
-          <thead><tr id="thead"></tr></thead>
-          <tbody id="tbody"></tbody>
-        </table>
-      </div>
-    </section>
   </main>
 
   <footer>
-    <p>Portfolio demo by Jason Mottram · All companies, figures and notes are synthetic. No customer or employer data. ·
+    <p>Portfolio demo by Jason Mottram · All companies, contacts, quotes and figures are synthetic. No customer or employer data. ·
     <a href="https://github.com/jmottram-ai/territory-coverage-map-ai" target="_blank" rel="noopener">Source on GitHub</a></p>
   </footer>
   <script type="module" src="/app.js"></script>

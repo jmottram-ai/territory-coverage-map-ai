@@ -1,4 +1,4 @@
-# Territory & Aftermarket Coverage Map AI
+# Field Sales: Territory Map & CRM
 
 **Live demo: <https://map.jmottram-ai.com>**
 
@@ -9,6 +9,21 @@ An interactive coverage map for a heavy-equipment **parts & service territory**.
 > Every company, number, and note in this repo is synthetic. City coordinates are real public geography so the pins land on the right states; nothing describes a real business.
 
 ![Coverage map dashboard](docs/preview-desktop.png)
+
+## Field Sales suite (preview)
+
+The preview branch consolidates the territory coverage map with the field sales CRM into one app with five tabs: **Coverage**, **Accounts & Activity**, **Route Planner**, **Follow-ups & Quotes**, and **Scorecard** (manager view).
+
+### Round 2 preview changes (Jason's review, mobile-first)
+
+- **Prominent navigation.** A labeled, icon tab bar with a clear active state sits directly under the header on desktop (sticky while scrolling). On phones it becomes a fixed bottom bar with five large thumb targets.
+- **Region zoom.** Choosing a coverage region (or a branch on Accounts & Activity) fits the map tightly to that area's customer locations. Every customer in the region is drawn as an equal, individually labeled marker (city labels on phones) instead of differently sized dots. A bar shows the count and a "Show all regions" reset.
+- **Customer briefing card.** Tapping a customer dot on the Route Planner, a marker on the Coverage map, a Follow-ups & Quotes row, or a Near me chip opens a pre-visit / on-site briefing: a side panel on desktop and a bottom sheet on phones that expands to full height (button or swipe). It shows YTD revenue versus a synthetic prior year, last visit and its note, open tickets and work orders with the same statuses as Triage (Lone Star Pipeline Services: 12 open = 8 tickets + 4 work orders), open quotes with amounts and ages, follow-ups, and contact. Rule-based **Talking points** (for example "1 WO Waiting for Parts, give an update.") and quick actions **Log visit**, **Call**, **Directions**, and **Open in Triage** sit at the top, with links to Accounts & Activity and the route.
+- **Near me (simulated).** The Route Planner lists the five nearest accounts from a simulated rep location (branch city). No device location is requested.
+- **Follow-ups & Quotes.** Follow-ups and the quote log moved off the Scorecard onto their own tab (?view=followups), with overdue / next-7-days and quote status filters. Switching to **Inside Sales — Quotes Only** lands on this tab.
+- **Manager Scorecard.** Team KPIs (revenue YTD vs synthetic target, pipeline value, quote win rate, visits per week, follow-up compliance), revenue YTD vs target by branch, a rep leaderboard (one synthetic rep per branch), and branch activity and service load. All figures are derived from the synthetic data.
+
+The suite covers **26 accounts + 4 new prospects · 6 branches** (Midwest North, Midwest Central, Southeast Piedmont, Southeast Gulf, South Central, Mountain West). Those counts are computed from the dataset. The Coverage tab still maps the 26 customer accounts across the 4 coverage regions. Every address ZIP and phone area code is synthetic and matches the account's city and state.
 
 ## The problem
 
@@ -103,7 +118,7 @@ Needs Node 20+. The tests cover the dataset schema and bounds, scoring and prior
 public/            static UI: index.html, app.js, styles.css, us-map.json, shared filters.js + projection.js + fleet.js
 src/worker.js      Worker entry (delegates to api.js)
 src/api.js         routing, validation, /api/accounts, /api/analyze
-src/accounts.js    26 synthetic accounts across Midwest, Southeast, South Central, Mountain West
+src/accounts.js    26 synthetic accounts; the Field Sales suite adds 4 new prospects (30 records across 6 branches)
 src/scoring.js     risk, upside, priority
 src/brief.js       Demo Mode brief engine (priorities, plays, weekly route, callouts)
 src/live.js        BYOK provider calls + merge of model narrative into the brief
