@@ -3,7 +3,7 @@ import { project } from "/projection.js";
 import { buildFleetProfile, triageTicketsUrl, openBreakdownLabel, requestedAccountId } from "/fleet.js";
 import { initFieldSalesSuite } from "/field-sales-ui.js";
 import { STATE_REGION, locationView, locationCountLabel, satellitesFor, locationsFor, parentIdOf } from "/locations.js";
-import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, siteListHtml, keepMarkerFocus, LEGEND_HTML } from "/location-map.js";
+import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, keepMarkerFocus, LEGEND_HTML } from "/location-map.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -320,7 +320,7 @@ function renderPanel() {
   const inScope = visible().some((x) => x.id === a.id);
   const ticketsHref = triageTicketsUrl(a);
   $("panel").innerHTML =
-    '<div><span class="risk ' + a.riskTier + '">' + a.riskTier + " risk · score " + a.riskScore.toFixed(0) + '</span><div class="pname" style="margin-top:8px">' + esc(a.name) + '</div><div class="ploc">' + esc(a.city + ", " + a.state + " · " + a.region) + "</div>" + locChip(a) + "</div>" +
+    '<div><span class="risk ' + a.riskTier + '">' + a.riskTier + " risk · score " + a.riskScore.toFixed(0) + '</span><div class="pname" style="margin-top:8px">' + esc(a.name) + '</div><div class="ploc">' + esc(a.city + ", " + a.state + " · " + a.region) + " · " + locChip(a) + "</div></div>" +
     '<div class="pmetrics">' +
       m("Annual Parts Spend", usd(a.partsWallet)) + m("Parts Opportunity", usd(a.walletGap)) +
       m("12-mo upside", usd(a.upside)) +
@@ -332,7 +332,6 @@ function renderPanel() {
     '<div><h3>Equipment mix</h3><div class="mix">' + mix + '</div><div class="mixlegend">' + mixLegend + "</div></div>" +
     '<div><h3>Risk signals · last visit ' + a.daysSinceVisit + " days ago</h3><ul class=\"signals\">" + signals + "</ul></div>" +
     '<div class="pnote">' + esc(a.note) + "</div>" +
-    locPanel(a) +
     '<button type="button" class="primary" id="analyze-one"' + (inScope ? "" : " disabled") + ">Analyze this account in the brief</button>";
   $("analyze-one").onclick = () => { runBrief(a.id); $("advisor").scrollIntoView({ behavior: "smooth", block: "start" }); };
   $("open-fleet").onclick = () => openFleetDrawer(a);
@@ -341,14 +340,8 @@ function renderPanel() {
 function locChip(a) {
   const n = satellitesFor(a).length;
   if (!n) return "";
-  return state.focusId === a.id ? '<div class="loc-chip"><i class="key-sat" aria-hidden="true"></i>Showing ' + n + ' satellite locations</div>'
-    : '<button type="button" class="loc-chip" data-show-locs="' + esc(a.id) + '"><i class="key-sat" aria-hidden="true"></i>Show ' + n + ' satellite locations on map</button>';
-}
-function locPanel(a) {
-  const n = satellitesFor(a).length;
-  if (!n) return "";
-  return '<div class="loc-panel"><div class="loc-panel-head"><h3>Locations · 1 corporate + ' + n + ' satellite</h3></div>' +
-    siteListHtml(a, { activeId: state.activeLocId, region: state.filters.region }) + "</div>";
+  return state.focusId === a.id ? '<span class="loc-chip">' + n + ' satellites shown</span>'
+    : '<button type="button" class="loc-chip" data-show-locs="' + esc(a.id) + '" aria-label="Show ' + n + ' satellite locations on the map">Show ' + n + ' satellites</button>';
 }
 const m = (l, v) => '<div class="m"><div class="l">' + l + '</div><div class="v">' + v + "</div></div>";
 
