@@ -693,7 +693,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 /* === Site emblem: back to jmottram-ai.com home === */
 .badges{align-items:center}
-.badges .badge-home.site-emblem-link{
+.topbar .badge-home.site-emblem-link{
   flex:none;display:inline-flex;align-items:center;justify-content:center;
   box-sizing:border-box;width:48px;height:48px;min-width:48px;min-height:48px;padding:3px;
   border-radius:50%;border:1.5px solid rgba(147,197,253,.7);
@@ -702,26 +702,26 @@ button:disabled{opacity:.45;cursor:not-allowed}
   color:#fff;text-decoration:none;white-space:normal;
   transition:border-color .15s ease,box-shadow .15s ease,background .15s ease,transform .15s ease;
 }
-.badges .badge-home.site-emblem-link .site-emblem{display:block;width:40px;height:40px;object-fit:contain}
-.badges .badge-home.site-emblem-link:hover{
+.topbar .badge-home.site-emblem-link .site-emblem{display:block;width:40px;height:40px;object-fit:contain}
+.topbar .badge-home.site-emblem-link:hover{
   border-color:#bfdbfe;background:radial-gradient(circle at 50% 35%,rgba(96,165,250,.55),rgba(29,78,216,.6));
   box-shadow:0 0 0 4px rgba(96,165,250,.38),0 4px 14px rgba(0,0,0,.45);transform:translateY(-1px);
 }
-.badges .badge-home.site-emblem-link:active{transform:translateY(0);box-shadow:0 0 0 2px rgba(96,165,250,.45)}
-.badges .badge-home.site-emblem-link:focus-visible{outline:3px solid #f8fafc;outline-offset:3px;border-color:#7dd3fc;box-shadow:0 0 0 3px rgba(56,189,248,.55)}
+.topbar .badge-home.site-emblem-link:active{transform:translateY(0);box-shadow:0 0 0 2px rgba(96,165,250,.45)}
+.topbar .badge-home.site-emblem-link:focus-visible{outline:3px solid #f8fafc;outline-offset:3px;border-color:#7dd3fc;box-shadow:0 0 0 3px rgba(56,189,248,.55)}
 /* If the emblem cannot load, the link shows its alt text as a legible pill instead of a broken-image icon. */
-.badges .badge-home.site-emblem-link.site-emblem-fallback{
+.topbar .badge-home.site-emblem-link.site-emblem-fallback{
   width:auto;height:auto;max-width:124px;padding:6px 12px;border-radius:14px;
   font-size:12.5px;font-weight:700;line-height:1.2;text-align:center;color:#fff;
 }
-.badges .badge-home.site-emblem-link .site-emblem-fallback-text{display:block}
+.topbar .badge-home.site-emblem-link .site-emblem-fallback-text{display:block}
 @media (max-width:640px){
-  .badges .badge-home.site-emblem-link{padding:3px}
-  .badges .badge-home.site-emblem-link.site-emblem-fallback{padding:6px 10px}
+  .topbar .badge-home.site-emblem-link{padding:3px}
+  .topbar .badge-home.site-emblem-link.site-emblem-fallback{padding:6px 10px}
 }
 @media (prefers-reduced-motion:reduce){
-  .badges .badge-home.site-emblem-link{transition:none}
-  .badges .badge-home.site-emblem-link:hover{transform:none}
+  .topbar .badge-home.site-emblem-link{transition:none}
+  .topbar .badge-home.site-emblem-link:hover{transform:none}
 }
 /* Keep the header (and the emblem) in view while scrolling; the view tabs stick directly below it. */
 .topbar{position:sticky;top:0;z-index:35}
@@ -749,7 +749,7 @@ html{scroll-padding-top:calc(var(--site-header-h,0px) + 84px)}
     border-bottom:1px solid rgba(59,130,246,.28);
   }
   .brand-lockup h1{font-size:15px;line-height:1.2;min-width:0;align-self:center}
-  .topbar .badges .badge-home.site-emblem-link{position:fixed;top:6px;right:12px;z-index:37}
+  .topbar .badge-home.site-emblem-link{position:fixed;top:6px;right:12px;z-index:37}
   html{scroll-padding-top:72px}
 }
 
@@ -759,4 +759,13 @@ html{scroll-padding-top:calc(var(--site-header-h,0px) + 84px)}
 @media (max-width:760px){
   body:has(.site-emblem-fallback) .brand-lockup{padding-right:146px}
   body:has(.site-emblem-fallback) .brand-lockup h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+}
+
+/* Tablet and desktop: the site emblem sits at the far right of the title row, clear of the small header buttons.
+   The brand grid no longer inherits the 12px row gap, so the header returns to its original height. */
+@media (min-width:761px){
+  .topbar-main{position:relative}
+  .brand{row-gap:0}
+  .topbar-main > .badge-home.site-emblem-link{position:absolute;right:28px;top:11px}
+  body:has(.site-emblem-fallback) .brand{padding-right:140px}
 }

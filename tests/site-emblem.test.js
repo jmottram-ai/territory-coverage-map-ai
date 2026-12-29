@@ -23,8 +23,9 @@ test("header back-home button is the site emblem linking to https://jmottram-ai.
   const link = HTML.indexOf(a);
   const how = HTML.indexOf(">How this works<");
   if (MAP) {
-    const reset = HTML.indexOf('id="reset-demo-data"');
-    assert.ok(reset < link && link < how, "emblem stays between Reset demo data and How this works");
+    const brandEnd = HTML.indexOf("</div>", HTML.indexOf('<p class="sub"'));
+    const right = HTML.indexOf('<div class="topbar-right">');
+    assert.ok(brandEnd < link && link < right && right < how, "emblem follows the brand and comes before the role switch and header buttons, matching the screen order");
     for (const kept of [">How this works<", ">GitHub<", "Reset demo data", "Demo Mode · $0"]) assert.ok(HTML.includes(kept), kept);
   } else {
     const badges = HTML.indexOf('<div class="badges">');
@@ -44,7 +45,7 @@ test("site emblem accessible name comes from the image alt, with no aria-label, 
 });
 
 test("site emblem button is a 48px round tap target with hover and focus styles, and a legible fallback", () => {
-  const rule = CSS.match(/\.badges \.badge-home\.site-emblem-link\{[^}]*\}/);
+  const rule = CSS.match(/\.topbar \.badge-home\.site-emblem-link\{[^}]*\}/);
   assert.ok(rule, "button rule exists");
   assert.match(rule[0], /width:48px/);
   assert.match(rule[0], /height:48px/);
@@ -74,8 +75,19 @@ test("CSP allows the site emblem from the hub origin only, and keeps the analyti
 test("phones keep only a slim fixed bar with the product name and the emblem", () => {
   assert.match(CSS, /@media \(max-width:760px\)\{[\s\S]*?\.brand-lockup\{[\s\S]*?position:fixed;top:0;left:0;right:0;height:60px/);
   assert.match(CSS, /@media \(max-width:760px\)\{[\s\S]*?\.topbar\{position:relative/);
-  assert.match(CSS, /\.topbar \.badges \.badge-home\.site-emblem-link\{position:fixed;top:6px;right:12px/);
+  assert.match(CSS, /\.topbar \.badge-home\.site-emblem-link\{position:fixed;top:6px;right:12px/);
   assert.match(CSS, /@media \(max-width:760px\)\{\.topbar\{backdrop-filter:none/);
   assert.match(HTML, /<div class="brand-lockup">/);
   assert.equal((HTML.match(/site-emblem-link/g) || []).length, 1, "one emblem link only");
+});
+
+test("tablet and desktop put the site emblem at the far right of the title row", () => {
+  const block = CSS.match(/@media \(min-width:761px\)\{\s*\.topbar-main\{position:relative\}[\s\S]*?\n\}/);
+  assert.ok(block, "desktop placement rule exists");
+  assert.match(block[0], /\.topbar-main > \.badge-home\.site-emblem-link\{position:absolute;right:28px;top:11px\}/);
+  assert.match(block[0], /\.brand\{row-gap:0\}/);
+  assert.match(block[0], /body:has\(\.site-emblem-fallback\) \.brand\{padding-right:140px\}/);
+  const link = HTML.indexOf('<a class="badge-home site-emblem-link"');
+  assert.ok(link < HTML.indexOf('id="role-switcher"'), "emblem precedes the role switch in DOM and tab order");
+  assert.equal((HTML.match(/site-emblem-link"/g) || []).length, 1, "one emblem link only");
 });
