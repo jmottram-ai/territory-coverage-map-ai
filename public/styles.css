@@ -909,3 +909,7 @@ a.suite-item:hover{background:rgba(255,255,255,.1);color:#fff}
   /* The Avg PM compliance tile keeps the same gap above the Region/Risk filters as between the tiles. */
   .kpis{margin-bottom:12px}
 }
+
+/* Spacing: on Coverage, the filter card, the map and account panel, the advisor and the accounts table
+   keep the same 12px gap as between the tiles, at every width. */
+#view-coverage > * + *{margin-top:12px}
