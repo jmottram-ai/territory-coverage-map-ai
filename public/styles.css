@@ -889,3 +889,23 @@ a.suite-item:hover{background:rgba(255,255,255,.1);color:#fff}
 .suite-bar{border-bottom:1px solid rgba(124,192,255,.18)}
 @media (max-width:760px){body{padding-top:60px}.brand{padding-top:0}}
 @media (min-width:761px){.briefing{top:calc(var(--site-header-h,0px) + var(--suite-offset,0px))}}
+
+/* Polish: Map's header, phone bar and controls row use the same darker navy and border as Inventory and Triage.
+   The views row and the phone tabs keep their own background, so they stay clearly separated. */
+.topbar{background:rgba(10,17,32,.85);border-bottom-color:#1d2a45}
+@media (max-width:760px){
+  .brand-lockup{background:rgba(10,17,32,.85);border-bottom-color:#1d2a45}
+}
+
+/* Polish: How this works, GitHub and Reset demo data use Triage's outline color, size and padding. */
+.badges .badge-link,.badge-reset{border-color:#5f7196;font-size:12px;font-weight:600;padding:5px 11px}
+.badge-reset{background:none;color:var(--text)}
+
+/* Polish: on phones show How this works and GitHub, and match the other demos' control sizes and spacing. */
+@media (max-width:640px){
+  .badges .badge-link:not(.badge-home){display:inline-block}
+  .badges{gap:8px}
+  .badges .badge{font-size:12px;padding:5px 11px}
+  /* The Avg PM compliance tile keeps the same gap above the Region/Risk filters as between the tiles. */
+  .kpis{margin-bottom:12px}
+}
