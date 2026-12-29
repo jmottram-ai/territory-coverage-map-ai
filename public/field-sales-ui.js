@@ -784,7 +784,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     if (hint) {
       hint.textContent =
         stops.length === 0
-          ? "Tap any customer dot for its briefing · add stops from Accounts & Activity or the selector"
+          ? "Tap any dot to see that customer's locations · add stops from the map, Accounts & Activity or the selector"
           : stops.length + " stop" + (stops.length > 1 ? "s" : "") + " · ≈ " + totalMiles.toLocaleString("en-US") + " straight-line mi";
     }
 
