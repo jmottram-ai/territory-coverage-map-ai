@@ -2,6 +2,7 @@ import { filterAccounts, summarize, REGIONS, EQUIPMENT } from "/filters.js";
 import { project } from "/projection.js";
 import { buildFleetProfile, triageTicketsUrl, openBreakdownLabel, requestedAccountId } from "/fleet.js";
 import { initFieldSalesSuite } from "/field-sales-ui.js";
+import { watchCrmArrival } from "/crm-arrival.js";
 import { STATE_REGION, locationView, locationCountLabel, satellitesFor, locationsFor, parentIdOf } from "/locations.js";
 import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, keepMarkerFocus, LEGEND_HTML, isPhone, phoneBar, renderPhoneBar, revealMapAndBar, bindNearestTap } from "/location-map.js";
 
@@ -48,6 +49,7 @@ const radiusFor = (a) => 5 + Math.sqrt(a.walletGap / state.maxGap) * 15;
 const visible = () => filterAccounts(state.all, state.filters);
 
 async function init() {
+  const arriveAtCrm = watchCrmArrival();
   const [acc, map] = await Promise.all([fetch("/api/accounts").then((r) => r.json()), fetch("/us-map.json").then((r) => r.json())]);
   state.all = acc.accounts;
   state.map = map;
@@ -89,6 +91,7 @@ async function init() {
     if (row) row.scrollIntoView({ block: "nearest" });
     if (window.matchMedia("(max-width: 900px)").matches) $("panel").scrollIntoView({ block: "start" });
   }
+  arriveAtCrm(state.focusRequested ? state.selectedId : null);
 }
 
 function buildStaticMap() {
