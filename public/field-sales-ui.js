@@ -36,16 +36,14 @@ import {
   regionSlug,
   parseRouteRegion,
   routeRegionFilter,
-  regionZoomViewBox,
-  zoomMarkerUnits,
-  layoutRegionLabels,
-  computeManagerScorecard,
+    computeManagerScorecard,
   nearestAccounts,
   SIMULATED_LOCATIONS,
   daysBetween,
   DEMO_TODAY_ISO,
 } from "/briefing.js";
-
+import { locationView, locationCountLabel, resolveStops, allLocations, locationsFor, satellitesFor, parentIdOf, shortestOrder } from "/locations.js";
+import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, siteCardHtml, siteListHtml, keepMarkerFocus, LEGEND_HTML } from "/location-map.js";
 const STORAGE_KEY = "field_sales_crm_v1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -73,7 +71,7 @@ function saveStorage(data) {
   }
 }
 
-export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, onSelectCoverageAccount }) {
+export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, onSelectCoverageAccount, onPickLocation, onShowCoverage }) {
   const enrichedBase = baseAccounts.map((a) => enrichAccountCrm(a));
   const enrichedProspects = SYNTHETIC_PROSPECTS.map((p) => enrichAccountCrm(p));
   const defaultAccounts = [...enrichedBase, ...enrichedProspects];
@@ -103,6 +101,9 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     briefingExpanded: false,
     nearMeId: "houston",
     routeRegion: parseRouteRegion(location.search, BRANCH_TERRITORIES).region,
+    routeFocusId: null,
+    activeLocId: null,
+    orderNote: "",
     followUpFilter: "all",
     quoteFilter: "all",
   };
@@ -183,6 +184,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     }
     if (!skipUrl) syncUrl();
     renderAll();
+    if (crm.view === "coverage" && onShowCoverage) onShowCoverage();
   }
 
   function setRole(role) {
@@ -227,6 +229,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     const idx = crm.routeIds.indexOf(accountId);
     if (idx >= 0) crm.routeIds.splice(idx, 1);
     else crm.routeIds.push(accountId);
+    crm.orderNote = "";
     persist();
     updateRouteBadge();
     renderCrmMap();
@@ -665,7 +668,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     $("crm-remove-prospect")?.addEventListener("change", (e) => {
       if (e.target.checked) {
         crm.hiddenProspectIds.add(acct.id);
-        crm.routeIds = crm.routeIds.filter((id) => id !== acct.id);
+        crm.routeIds = crm.routeIds.filter((id) => parentIdOf(id) !== acct.id);
         crm.feedback = acct.name + " removed from map (Reset demo data to restore).";
         persist();
         updateRouteBadge();
@@ -731,8 +734,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   // --- Route Planner Tab Rendering ---
 
   function resolveRouteStops() {
-    const mapById = new Map(activeMapAccounts().map((a) => [a.id, a]));
-    return crm.routeIds.map((id) => mapById.get(id)).filter(Boolean);
+    return resolveStops(crm.routeIds, activeMapAccounts());
   }
 
   // SVG units that render as about `px` screen pixels on the route map.
@@ -743,7 +745,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
 
   const routeRegionOf = (acct) => acct.branchTerritory;
 
-  function renderRouteRegionControls(filter) {
+  function renderRouteRegionControls(filter, view) {
     const sel = $("route-region");
     if (sel) {
       if (sel.options.length <= 1) {
@@ -761,8 +763,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       bar.hidden = !filter.zoomed;
       if (filter.zoomed) {
         bar.innerHTML =
-          "<span><b>" + esc(crm.routeRegion) + "</b> · " + filter.inRegion.length + " customer location" + (filter.inRegion.length === 1 ? "" : "s") +
-          " shown · tap a marker for the customer briefing" +
+          "<span><b>" + esc(crm.routeRegion) + "</b> · " + locationCountLabel(view.shown) +
           "</span>" +
           '<button type="button" class="ghost btn-sm" id="route-zoom-reset">Show all regions</button>';
       }
@@ -787,120 +788,88 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     }
 
     const accounts = activeMapAccounts();
-    const filter = routeRegionFilter(accounts, stops, crm.routeRegion, routeRegionOf);
-    renderRouteRegionControls(filter);
+    const filter = routeRegionFilter(allLocations(accounts), stops, crm.routeRegion, routeRegionOf);
+    let view = locationView(accounts, { region: crm.routeRegion, focusId: crm.routeFocusId, regionOf: routeRegionOf });
+    if (crm.routeFocusId && (!view.focus || !view.shown.some((l) => l.accountId === crm.routeFocusId))) {
+      crm.routeFocusId = null;
+      view = locationView(accounts, { region: crm.routeRegion, regionOf: routeRegionOf });
+    }
+    renderRouteRegionControls(filter, view);
     const svg = $("route-map");
     const cw = svg?.clientWidth || 975;
-    // Shared Coverage-tab region zoom: fit to the region's customers with padding.
-    let vb = filter.zoomed ? regionZoomViewBox(filter.inRegion, project) : null;
-    // Route stops outside the region stay visible: widen the fit (same shared fit) only when a stop would be clipped.
-    if (vb && filter.stopsOutside.length > 0) {
-      const clipped = filter.stopsOutside.some((st) => {
-        const [x, y] = project(st.lat, st.lng);
-        return x < vb.x || x > vb.x + vb.w || y < vb.y || y > vb.y + vb.h;
-      });
-      if (clipped) vb = regionZoomViewBox([...filter.inRegion, ...filter.stopsOutside], project) || vb;
-    }
+    // Region or customer selected: location layer. Route stops outside the frame widen the fit so they stay visible.
+    const layout = view.zoomed || view.focus ? layoutLocations(view, cw, { extra: stops, stops, activeId: view.focus ? crm.activeLocId : null }) : null;
+    const fb = $("route-focus-bar");
+    if (fb) { fb.hidden = !view.focus; fb.innerHTML = focusBarHtml(view, crm.routeRegion, routeRegionOf); }
+    const lg = $("route-loc-legend");
+    if (lg) { lg.hidden = !layout; lg.innerHTML = layout ? LEGEND_HTML + '<span class="hint">Tap a marker to view it or add it as a stop</span>' : ""; }
     if (svg) {
-      svg.setAttribute("viewBox", vb ? viewBoxString(vb) : "0 0 975 610");
-      svg.classList.toggle("zoomed", Boolean(vb));
+      svg.classList.toggle("zoomed", Boolean(layout));
+      applyFrame(svg, layout);
+      if (!layout) svg.setAttribute("viewBox", "0 0 975 610");
     }
-    const units = (px) => (vb ? zoomMarkerUnits(vb, cw, px) : routeDotUnits(px));
 
     const layer = $("route-layer");
-    if (layer) {
+    if (layer && layout) {
+      keepMarkerFocus(layer, () => {
+        layer.innerHTML = locationLayerSvg(view, layout, { colorFor: (l) => (l.crmStatus === "new" ? "#3b82f6" : "#60a5fa"), activeId: view.focus ? crm.activeLocId : null, stops, route: true });
+      });
+    } else if (layer) {
       const stopSet = new Set(stops.map((s) => s.id));
-      const inRegionIds = new Set(filter.inRegion.map((x) => x.id));
       const bgPins = accounts
         .filter((acct) => !stopSet.has(acct.id))
         .map((acct) => {
           const [x, y] = project(acct.lat, acct.lng);
-          const outside = Boolean(vb) && !inRegionIds.has(acct.id);
-          if (outside) {
-            return '<circle class="cust-dot ghost-dot" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + units(4).toFixed(2) + '"/>';
-          }
-          const r = vb ? units(8) : routeDotUnits(8);
           return (
             '<circle class="cust-dot' +
             (acct.id === crm.briefingId ? " selected" : "") +
             (acct.crmStatus === "new" ? " prospect" : "") +
-            (vb ? " region-dot" : "") +
-            '" data-cust-id="' +
-            esc(acct.id) +
-            '" cx="' +
-            x.toFixed(1) +
-            '" cy="' +
-            y.toFixed(1) +
-            '" r="' + r.toFixed(2) + '" tabindex="0" role="button" aria-label="' +
-            esc("Open briefing for " + acct.name) +
-            '"><title>' +
-            esc(acct.name + " · " + acct.city + ", " + acct.state) +
-            "</title></circle>" +
-            '<circle class="dot-hit" data-cust-id="' + esc(acct.id) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (vb ? units(13) : routeDotUnits(13)).toFixed(2) + '"/>'
+            '" data-cust-id="' + esc(acct.id) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) +
+            '" r="' + routeDotUnits(8).toFixed(2) + '" tabindex="0" role="button" aria-label="' +
+            esc(acct.name + ", " + acct.city + ", " + acct.state + ", corporate office") +
+            '"><title>' + esc(acct.name + " · " + acct.city + ", " + acct.state) + "</title></circle>" +
+            '<circle class="dot-hit" data-cust-id="' + esc(acct.id) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + routeDotUnits(13).toFixed(2) + '"/>'
           );
         })
         .join("");
-
       const pts = stops.map((s) => project(s.lat, s.lng));
-      const polyline =
-        pts.length >= 2
-          ? '<polyline class="route-line" points="' + pts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ") + '"/>'
-          : "";
-      // Route stops stay visible and numbered in route order, including stops outside the zoomed region.
-      const stopR = vb ? units(9) : routeDotUnits(12);
+      const polyline = pts.length >= 2 ? '<polyline class="route-line" points="' + pts.map(([x, y]) => x.toFixed(1) + "," + y.toFixed(1)).join(" ") + '"/>' : "";
+      const stopR = routeDotUnits(12);
       const markers = stops
         .map((s, idx) => {
           const [x, y] = pts[idx];
+          const d = stopR * 1.2;
+          const shape = s.kind === "satellite"
+            ? '<polygon class="route-stop-pin" points="' + [[x, y - d], [x + d, y], [x, y + d], [x - d, y]].map((p) => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ") + '"/>'
+            : '<circle class="route-stop-pin" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + stopR.toFixed(2) + '"/>';
           return (
-            '<g class="route-stop-g" data-route-id="' +
-            esc(s.id) +
-            '" data-cust-id="' +
-            esc(s.id) +
-            '" tabindex="0" role="button" aria-label="' +
-            esc("Open briefing for " + s.name) +
-            '"><circle class="route-stop-pin" cx="' +
-            x.toFixed(1) +
-            '" cy="' +
-            y.toFixed(1) +
-            '" r="' + stopR.toFixed(2) + '"/><circle class="dot-hit" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (vb ? units(14) : routeDotUnits(15)).toFixed(2) + '"/><text class="route-stop-lbl" x="' +
-            x.toFixed(1) +
-            '" y="' +
-            y.toFixed(1) +
-            '"' + (vb ? ' font-size="' + units(11).toFixed(2) + '"' : "") + ">" +
-            (idx + 1) +
-            "</text></g>"
+            '<g class="route-stop-g" data-route-id="' + esc(s.id) + '" data-cust-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="' +
+            esc("Open briefing for " + s.name) + '">' + shape +
+            '<circle class="dot-hit" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + routeDotUnits(15).toFixed(2) + '"/><text class="route-stop-lbl" x="' +
+            x.toFixed(1) + '" y="' + y.toFixed(1) + '">' + (idx + 1) + "</text></g>"
           );
         })
         .join("");
-      let labels = "";
-      if (vb) {
-        // Every customer in the region is labeled (shared Coverage label layout; city labels on phones).
-        const obstacles = filter.stopsOutside.map((s) => {
-          const [x, y] = project(s.lat, s.lng);
-          const m = stopR * 1.4;
-          return [x - m, y - m, x + m, y + m];
-        });
-        labels = layoutRegionLabels(filter.inRegion, {
-          vb,
-          project,
-          markerUnits: (v, px) => zoomMarkerUnits(v, cw, px),
-          clientWidth: cw,
-          obstacles,
-          extraCandidates: true,
-        })
-          .map(
-            (l) =>
-              '<text class="cust-label' + (l.account.id === crm.briefingId ? " selected" : "") + '" x="' + l.x.toFixed(1) + '" y="' + l.y.toFixed(1) + '" text-anchor="' + l.anchor + '" font-size="' + l.fontSize.toFixed(2) + '">' + esc(l.text) + "</text>",
-          )
-          .join("");
-      }
-      layer.innerHTML = bgPins + polyline + markers + labels;
+      keepMarkerFocus(layer, () => { layer.innerHTML = bgPins + polyline + markers; });
     }
     renderNearMe();
 
     const panel = $("route-panel");
     if (!panel) return;
-    const available = activeMapAccounts().filter((a) => !crm.routeIds.includes(a.id));
+    const opt = (l, text) => '<option value="' + esc(l.id) + '">' + esc(text) + "</option>";
+    const open = (l) => !crm.routeIds.includes(l.id);
+    // Grouped by customer; the selected customer and the zoomed territory come first.
+    const rankOf = (a) => (a.id === crm.routeFocusId ? 0 : filter.zoomed && locationsFor(a).some((l) => l.branchTerritory === crm.routeRegion) ? 1 : 2);
+    const optionsHtml = [...accounts].sort((a, b) => rankOf(a) - rankOf(b)).map((a) => {
+      const locs = locationsFor(a).filter(open);
+      if (!locs.length) return "";
+      if (!satellitesFor(a).length) return opt(a, a.name + " (" + a.city + ", " + a.state + ")");
+      return '<optgroup label="' + esc(a.name) + '">' + locs.map((l) => opt(l, a.name + " · " + (l.kind === "satellite" ? l.locationName + ", " + l.state : "Corporate office (" + l.city + ", " + l.state + ")"))).join("") + "</optgroup>";
+    }).join("");
+    const orderHtml = stops.length >= 3
+      ? '<div class="route-order"><button type="button" class="btn-outline btn-sm" id="route-shortest">Shortest order</button><span class="hint" id="route-order-note" role="status">' +
+        esc(crm.orderNote || "Keeps Stop #1 as the start and reorders the rest to cut miles.") + "</span></div>"
+      : "";
     const gUrl = buildGoogleMapsRouteUrl(stops);
     const aUrl = buildAppleMapsRouteUrl(stops);
     const wUrl = buildWazeNextStopUrl(stops);
@@ -923,7 +892,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
                 '<div class="stop-info"><div class="stop-name">' +
                 esc(s.name) +
                 '</div><div class="stop-sub">' +
-                esc(s.city + ", " + s.state + " · " + s.branchTerritory) +
+                esc((s.kind === "satellite" ? s.type + " · " : "") + s.city + ", " + s.state + " · " + s.branchTerritory) +
                 leg +
                 "</div></div>" +
                 '<div class="stop-btns">' +
@@ -954,12 +923,13 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       "</div>" +
       '<div class="route-add-row">' +
       '<select id="route-add-select" aria-label="Add account to route">' +
-      '<option value="">Add an account stop…</option>' +
-      available.map((a) => '<option value="' + esc(a.id) + '">' + esc(a.name + " (" + a.city + ", " + a.state + ")") + "</option>").join("") +
+      '<option value="">Add a location stop…</option>' +
+        optionsHtml +
       "</select>" +
       '<button type="button" class="primary btn-sm" id="route-add-btn">Add Stop</button>' +
       "</div>" +
-      stopsHtml +
+      orderHtml +
+        stopsHtml +
       '<div class="route-exports">' +
       '<div class="lbl" style="font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:#93c5fd;font-weight:700">One-Click Navigation Export</div>' +
       (stops.length > 0
@@ -988,8 +958,24 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       const id = $("route-add-select")?.value;
       if (id) toggleRouteStop(id);
     });
+    $("route-shortest")?.addEventListener("click", () => {
+      const res = shortestOrder(stops);
+      if (res.changed) {
+        const ids = res.stops.map((s) => s.id);
+        crm.routeIds = [...ids, ...crm.routeIds.filter((id) => !ids.includes(id))];
+        persist();
+        renderCrmMap();
+        renderCrmList();
+        renderCrmPanel();
+        if (crm.briefingId) renderBriefing();
+      }
+      crm.orderNote = res.changed ? "Reordered: " + res.before + " → " + res.after + " mi (saves " + res.saved + " mi)." : "Already the shortest order from Stop #1.";
+      renderRouteView();
+      $("route-shortest")?.focus({ preventScroll: true });
+    });
     $("route-clear")?.addEventListener("click", () => {
       crm.routeIds = [];
+      crm.orderNote = "";
       persist();
       updateRouteBadge();
       renderAll();
@@ -999,6 +985,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
         const i = Number(btn.dataset.up);
         if (i > 0) {
           [crm.routeIds[i - 1], crm.routeIds[i]] = [crm.routeIds[i], crm.routeIds[i - 1]];
+        crm.orderNote = "";
           persist();
           renderRouteView();
           renderCrmMap();
@@ -1010,6 +997,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
         const i = Number(btn.dataset.down);
         if (i < crm.routeIds.length - 1) {
           [crm.routeIds[i + 1], crm.routeIds[i]] = [crm.routeIds[i], crm.routeIds[i + 1]];
+        crm.orderNote = "";
           persist();
           renderRouteView();
           renderCrmMap();
@@ -1323,9 +1311,11 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   }
 
   function openBriefing(id, { expand = false } = {}) {
-    const acct = findAnyAccount(id);
+    const acct = findAnyAccount(parentIdOf(id));
     if (!acct) return;
     crm.briefingId = acct.id;
+    crm.activeLocId = id;
+    if (crm.view === "routes") crm.routeFocusId = acct.id;
     crm.briefingExpanded = expand;
     crm.selectedId = acct.id;
     renderBriefing();
@@ -1374,6 +1364,10 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     }
     const quotes = crm.quotes.filter((q) => !isPreviewTestQuote(q));
     const snap = buildCustomerSnapshot(acct, { quotes, activities: crm.activities, routeIds: crm.routeIds });
+    // When a satellite is selected, route, call and directions act on that site.
+    const site = crm.activeLocId && crm.activeLocId !== acct.id ? locationsFor(acct).find((l) => l.id === crm.activeLocId) || acct : acct;
+    const isSite = site !== acct;
+    snap.routeIndex = crm.routeIds.indexOf(site.id);
     const points = buildTalkingPoints(snap);
     const svc = snap.service;
 
@@ -1492,13 +1486,13 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       esc(acct.address) +
       "</div></div></section>";
 
-    const tel = "tel:" + String(acct.contactPhone || "").replace(/[^\d+]/g, "");
+    const tel = "tel:" + String(site.contactPhone || "").replace(/[^\d+]/g, "");
     const triageHref = snap.hasTriage ? triageTicketsUrl(acct) : null;
     const actionsHtml =
       '<div class="brief-actions" role="group" aria-label="Quick actions">' +
       '<button type="button" class="brief-action primary" id="brief-log-visit"><span aria-hidden="true">📝</span>Log visit</button>' +
       '<a class="brief-action" id="brief-call" href="' + esc(tel) + '"><span aria-hidden="true">📞</span>Call</a>' +
-      '<a class="brief-action" id="brief-directions" href="' + esc(buildNavigateDirectUrl(acct)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🧭</span>Directions</a>' +
+      '<a class="brief-action" id="brief-directions" href="' + esc(buildNavigateDirectUrl(site)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🧭</span>Directions</a>' +
       (triageHref
         ? '<a class="brief-action" id="brief-triage" href="' + esc(triageHref) + '" target="_blank" rel="noopener"><span aria-hidden="true">🔧</span>Open in Triage</a>'
         : '<span class="brief-action disabled" aria-disabled="true"><span aria-hidden="true">🔧</span>No Triage yet</span>') +
@@ -1512,7 +1506,15 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       "</button></div>" +
       (crm.feedback && crm.briefingFeedback ? '<div class="role-note">' + esc(crm.feedback) + "</div>" : "");
 
-    $("briefing-body").innerHTML = actionsHtml + kpiHtml + talkHtml + noteHtml + svcList + quotesHtml + fuHtml + contactHtml + linksHtml;
+    const onRoutes = crm.view === "routes";
+    const satN = satellitesFor(acct).length;
+    const siteHtml = isSite ? siteCardHtml(site, acct, { territory: onRoutes }) : "";
+    const locsHtml = satN
+      ? '<section class="brief-sec loc-sec"><div class="loc-panel-head"><h3>Locations · 1 corporate + ' + satN + ' satellite</h3>' +
+        (onRoutes || crm.view === "coverage" ? '<button type="button" class="btn-outline btn-sm" id="brief-show-map">View on map</button>' : "") + "</div>" +
+        siteListHtml(acct, { activeId: site.id, routeIds: crm.routeIds, region: onRoutes ? crm.routeRegion : "all", regionOf: routeRegionOf }) + "</section>"
+      : "";
+    $("briefing-body").innerHTML = siteHtml + actionsHtml + (onRoutes ? locsHtml + kpiHtml : kpiHtml + locsHtml) + talkHtml + noteHtml + svcList + quotesHtml + fuHtml + contactHtml + linksHtml;
     el.hidden = false;
     document.body.classList.add("briefing-open");
     setBriefingExpanded(crm.briefingExpanded);
@@ -1533,8 +1535,25 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       setView("crm");
       if (window.matchMedia("(max-width: 760px)").matches) $("crm-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+    const body = $("briefing-body");
+    body.querySelectorAll("[data-route-loc]").forEach((b) => b.addEventListener("click", () => {
+      toggleRouteStop(b.dataset.routeLoc);
+      renderBriefing();
+      body.querySelector('[data-route-loc="' + CSS.escape(b.dataset.routeLoc) + '"]')?.focus({ preventScroll: true });
+    }));
+    body.querySelectorAll("[data-pick-loc]").forEach((b) => b.addEventListener("click", () => {
+      crm.activeLocId = b.dataset.pickLoc;
+      renderBriefing();
+      renderRouteView();
+      if (crm.view === "coverage" && onPickLocation) onPickLocation(crm.activeLocId);
+      body.scrollTop = 0;
+    }));
+    $("brief-show-map")?.addEventListener("click", () => {
+      closeBriefing();
+      $(onRoutes ? "route-map-wrap" : "map-wrap")?.scrollIntoView({ block: "center" });
+    });
     const onToggleRoute = () => {
-      toggleRouteStop(acct.id);
+      toggleRouteStop(site.id);
       renderBriefing();
     };
     $("brief-toggle-route")?.addEventListener("click", onToggleRoute);
@@ -1545,7 +1564,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       headToggle.textContent = onRoute ? "✓ On route" : "+ Route";
       headToggle.classList.toggle("on-route", onRoute);
       headToggle.setAttribute("aria-pressed", onRoute ? "true" : "false");
-      headToggle.setAttribute("aria-label", onRoute ? "On route (Stop #" + (snap.routeIndex + 1) + "). Remove " + acct.name + " from route" : "Add " + acct.name + " to route");
+      headToggle.setAttribute("aria-label", onRoute ? "On route (Stop #" + (snap.routeIndex + 1) + "). Remove " + site.name + " from route" : "Add " + site.name + " to route");
       headToggle.onclick = onToggleRoute;
     }
   }
@@ -1614,6 +1633,8 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     crm.activities = buildSeedActivities(defaultAccounts);
     crm.routeIds = [];
     crm.routeRegion = "all";
+    crm.routeFocusId = null;
+    crm.orderNote = "";
     crm.feedback = "Demo data reset to seeded synthetic state.";
     if ($("crm-search")) $("crm-search").value = "";
     if ($("crm-upload-status")) $("crm-upload-status").textContent = "";
@@ -1674,7 +1695,14 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   routeMapEl?.addEventListener("click", (e) => {
     const dot = e.target.closest("[data-cust-id]");
     if (dot) openBriefing(dot.dataset.custId);
+    else if (crm.routeFocusId) clearRouteFocus();
   });
+  function clearRouteFocus() {
+    crm.routeFocusId = null;
+    crm.activeLocId = null;
+    closeBriefing();
+  }
+  $("route-focus-bar")?.addEventListener("click", (e) => { if (e.target.closest("[data-clear-focus]")) clearRouteFocus(); });
   routeMapEl?.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     const dot = e.target.closest("[data-cust-id]");
@@ -1719,6 +1747,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   $("briefing-expand-2")?.addEventListener("click", toggleExpand);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && crm.briefingId) closeBriefing();
+    else if (e.key === "Escape" && crm.view === "routes" && crm.routeFocusId) clearRouteFocus();
   });
   // Swipe the sheet handle up to expand, down to collapse or close (mobile).
   let touchY = null;
