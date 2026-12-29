@@ -769,3 +769,9 @@ html{scroll-padding-top:calc(var(--site-header-h,0px) + 84px)}
   .topbar-main > .badge-home.site-emblem-link{position:absolute;right:28px;top:11px}
   body:has(.site-emblem-fallback) .brand{padding-right:140px}
 }
+
+/* Tablet and desktop: the customer briefing side panel starts below the sticky header,
+   so the site emblem at the far right of the title row stays visible and clickable while it is open. */
+@media (min-width:761px){
+  .briefing{top:var(--site-header-h,0px)}
+}

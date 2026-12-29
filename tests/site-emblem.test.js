@@ -91,3 +91,8 @@ test("tablet and desktop put the site emblem at the far right of the title row",
   assert.ok(link < HTML.indexOf('id="role-switcher"'), "emblem precedes the role switch in DOM and tab order");
   assert.equal((HTML.match(/site-emblem-link"/g) || []).length, 1, "one emblem link only");
 });
+
+test("tablet and desktop briefing panel starts below the sticky header so the site emblem stays reachable", () => {
+  assert.match(CSS, /@media \(min-width:761px\)\{\s*\.briefing\{top:var\(--site-header-h,0px\)\}/);
+  assert.match(CSS, /@media \(max-width:760px\)\{[\s\S]*?\.briefing\{\s*top:auto;left:0;right:0;bottom:0/);
+});
