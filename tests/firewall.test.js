@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { ACCOUNTS } from "../src/accounts.js";
+import { SATELLITE_LOCATIONS } from "../public/locations.js";
 
 // This repo is a clean-room personal portfolio project. It must never reference any employer, employer
 // product, or employer GitHub account. The terms are assembled from fragments so this file itself stays clean.
@@ -61,4 +62,18 @@ test("firewall: dataset content is fictional and generic", () => {
 test("firewall: no synthetic account uses state FL", () => {
   const florida = ACCOUNTS.filter((a) => a.state === "FL");
   assert.deepEqual(florida.map((a) => a.id), [], "Florida synthetic accounts are not allowed");
+});
+
+test("firewall: satellite locations are fictional and generic", () => {
+  assert.ok(SATELLITE_LOCATIONS.length > 0);
+  for (const s of SATELLITE_LOCATIONS) {
+    const text = Object.values(s).join(" ");
+    for (const re of FORBIDDEN) assert.ok(!re.test(text), s.id + " matches " + re.source);
+    assert.ok(!/@|https?:\/\//.test(text), s.id + " should not contain emails or links");
+  }
+});
+
+test("firewall: no satellite location is in FL", () => {
+  const florida = SATELLITE_LOCATIONS.filter((s) => s.state === "FL" || /, FL \d{5}$/.test(s.address) || /^3[234]/.test(s.zip) || /florida/i.test(s.locationName + s.city));
+  assert.deepEqual(florida.map((s) => s.id), [], "Florida satellite locations are not allowed");
 });

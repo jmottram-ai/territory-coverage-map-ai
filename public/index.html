@@ -129,11 +129,15 @@
             <div class="legend" id="legend"></div>
           </div>
           <div class="map-zoom-bar" id="coverage-zoom-bar" hidden></div>
+          <div class="loc-focus-bar" id="coverage-focus-bar" hidden></div>
           <div class="map-wrap" id="map-wrap">
-            <svg id="map" viewBox="0 0 975 610" role="img" aria-label="Map of the contiguous United States with account pins"></svg>
+            <svg id="map" viewBox="0 0 975 610" role="group" aria-label="Map of the contiguous United States with account pins"></svg>
             <div id="tooltip" class="tooltip" hidden></div>
             <div class="map-empty" id="map-empty" hidden>No accounts match these filters.</div>
           </div>
+          <div class="phone-bar" id="coverage-phone-bar" role="group" aria-label="Selected customer" hidden></div>
+          <div class="sr-only" id="coverage-phone-live" role="status" aria-live="polite"></div>
+          <div class="loc-legend" id="coverage-loc-legend" hidden></div>
         </div>
 
         <aside class="card panel" id="panel" aria-live="polite"></aside>
@@ -244,7 +248,7 @@
         <div class="card map-card">
           <div class="card-head">
             <h2>Multi-Stop Field Route</h2>
-            <span class="hint" id="route-summary-hint">Tap any customer dot for its briefing · add stops from Accounts &amp; Activity or the selector</span>
+            <span class="hint" id="route-summary-hint">Tap any dot to see that customer's locations · add stops from the map, Accounts &amp; Activity or the selector</span>
           </div>
           <div class="route-region-row">
             <label class="route-region-lbl">Region
@@ -253,9 +257,13 @@
             <span class="route-outside-note" id="route-outside-note" hidden></span>
           </div>
           <div class="map-zoom-bar" id="route-zoom-bar" hidden></div>
+          <div class="loc-focus-bar" id="route-focus-bar" hidden></div>
           <div class="map-wrap" id="route-map-wrap">
-            <svg id="route-map" viewBox="0 0 975 610" role="img" aria-label="Field route map with customer locations and ordered stops"></svg>
+            <svg id="route-map" viewBox="0 0 975 610" role="group" aria-label="Field route map with customer locations and ordered stops"></svg>
           </div>
+          <div class="phone-bar" id="routes-phone-bar" role="group" aria-label="Selected customer" hidden></div>
+          <div class="sr-only" id="routes-phone-live" role="status" aria-live="polite"></div>
+          <div class="loc-legend" id="route-loc-legend" hidden></div>
           <div class="near-me" id="near-me">
             <div class="near-me-head">
               <label>Near me <span class="opt">(simulated location)</span>

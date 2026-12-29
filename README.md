@@ -21,11 +21,23 @@ The app combines the territory coverage map and the field sales CRM into one app
 ### Mobile-first design
 
 - **Prominent navigation.** A labeled, icon tab bar with a clear active state sits directly under the header on desktop (sticky while scrolling). On phones it becomes a fixed bottom bar with five large thumb targets.
-- **Region zoom.** Choosing a coverage region (or a branch on Accounts & Activity) fits the map tightly to that area's customer locations. Every customer in the region is drawn as an equal, individually labeled marker (city labels on phones) instead of differently sized dots. A bar shows the count and a "Show all regions" reset.
+- **Region zoom.** Choosing a coverage region, a Route Planner territory, or a branch on Accounts & Activity fits the map tightly to that area. Markers are drawn at equal size, labels that would collide are left out (tap a marker for the full name), and a bar shows the count and a "Show all regions" reset.
 - **Customer briefing card.** Tapping a customer dot on the Route Planner, a marker on the Coverage map, a Follow-ups & Quotes row, or a Near me chip opens a pre-visit / on-site briefing: a side panel on desktop and a bottom sheet on phones that expands to full height (button or swipe). It shows YTD revenue versus a synthetic prior year, last visit and its note, open tickets and work orders with the same statuses as Triage (Lone Star Pipeline Services: 12 open = 8 tickets + 4 work orders), open quotes with amounts and ages, follow-ups, and contact. Rule-based **Talking points** (for example "1 WO Waiting for Parts, give an update.") and quick actions **Log visit**, **Call**, **Directions**, and **Open in Triage** sit at the top, with links to Accounts & Activity and the route.
 - **Near me (simulated).** The Route Planner lists the five nearest accounts from a simulated rep location (branch city). No device location is requested.
 - **Follow-ups & Quotes.** Follow-ups and the quote log moved off the Scorecard onto their own tab (?view=followups), with overdue / next-7-days and quote status filters. Switching to **Inside Sales — Quotes Only** lands on this tab.
 - **Manager Scorecard.** Team KPIs (revenue YTD vs synthetic target, pipeline value, quote win rate, visits per week, follow-up compliance), revenue YTD vs target by branch, a rep leaderboard (one synthetic rep per branch), and branch activity and service load. All figures are derived from the synthetic data.
+
+### Customer satellite locations
+
+Each dot on the default map is a customer's corporate office. The 30 customers have 102 synthetic satellite locations (2–5 each), such as yards, shops, quarries and plants.
+
+- **Select a customer** on the Coverage or Route Planner map to dim every other account and show its satellites as hollow diamonds. The map zooms to that customer's locations and the three nearest other offices. **Clear customer** restores the corporate-only map.
+- **On phones**, tapping a dot keeps the map in view and shows a compact bar under it with **+ Route**, **View briefing** and **Clear**. A tap selects the nearest marker within 22px.
+- **Select a region** to see every corporate office and satellite in it. Each satellite belongs to the coverage region and branch territory of its own state. With a customer also selected, the zoom holds and a note counts any of that customer's satellites outside the region.
+- **Route to any location.** Corporate offices and satellites can both be stops, including several for one customer. Mileage and the Google Maps, Apple Maps and Waze links use each stop's own address or coordinates.
+- **Shortest order.** Stops stay in the order added until this button is pressed. Stop #1 stays fixed; the rest are reordered exactly (Held–Karp) up to 11 stops, and by nearest neighbor plus 2-opt above that. A route is never made longer.
+- Satellites live in `public/locations.js`, separate from the account list, and carry no revenue. Account, revenue, ticket, CRM and scorecard totals are unchanged. Uploaded customers have no satellites.
+- `node scripts/territory-mileage.mjs` prints the per-territory comparison of the shortest route among corporate offices only versus among all locations.
 
 The suite covers **26 accounts + 4 new prospects · 6 branches** (Midwest North, Midwest Central, Southeast Piedmont, Southeast Gulf, South Central, Mountain West). Those counts are computed from the dataset. The Coverage tab still maps the 26 customer accounts across the 4 coverage regions. Every address ZIP and phone area code is synthetic and matches the account's city and state.
 
@@ -133,6 +145,7 @@ tests/             node:test suites
 
 ## Data & credits
 
+- Satellite locations, their street addresses and phone numbers are invented. ZIP codes and coordinates are public geography.
 - Accounts, figures, notes, fleet rosters, GPS pings, and public-record profiles are invented for this demo.
 - State outlines: US Census cartographic boundaries via the [`us-atlas`](https://github.com/topojson/us-atlas) package (ISC license), processed with `d3-geo` and `topojson-client`.
 

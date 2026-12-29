@@ -2,20 +2,13 @@ import { filterAccounts, summarize, REGIONS, EQUIPMENT } from "/filters.js";
 import { project } from "/projection.js";
 import { buildFleetProfile, triageTicketsUrl, openBreakdownLabel, requestedAccountId } from "/fleet.js";
 import { initFieldSalesSuite } from "/field-sales-ui.js";
-import { viewBoxString, regionZoomViewBox, zoomMarkerUnits, layoutRegionLabels, shortCustomerName } from "/briefing.js";
+import { STATE_REGION, locationView, locationCountLabel, satellitesFor, locationsFor, parentIdOf } from "/locations.js";
+import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, keepMarkerFocus, LEGEND_HTML, isPhone, phoneBar, renderPhoneBar, revealMapAndBar, bindNearestTap } from "/location-map.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
 const usdShort = (n) => (n >= 1e6 ? "$" + (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M" : n >= 1e3 ? "$" + Math.round(n / 1e3) + "K" : "$" + n);
-
-const STATE_REGION = {};
-for (const [region, list] of Object.entries({
-  "Midwest": "IL IN IA KS MI MN MO NE ND OH SD WI",
-  "Southeast": "AL FL GA KY MS NC SC TN VA WV",
-  "South Central": "AR LA OK TX",
-  "Mountain West": "AZ CO ID MT NV NM UT WY",
-})) for (const st of list.split(" ")) STATE_REGION[st] = region;
 
 const RISK_COLORS = { high: "#ef4444", medium: "#f59e0b", low: "#22c55e" };
 const EQ_COLORS = { excavators: "#38bdf8", wheelLoaders: "#a78bfa", generators: "#f59e0b", skidSteers: "#34d399" };
@@ -31,7 +24,7 @@ const TIX_STOPS = [[134, 239, 172], [250, 204, 21], [249, 115, 22], [220, 38, 38
 
 let suite = null;
 const state = { all: [], map: null, filters: { region: "all", risk: "all", equipment: "all", search: "" }, metric: "risk",
-  selectedId: null, sort: { key: "priorityScore", dir: -1 }, mode: "demo", maxGap: 1, maxTix: 12, minGap: 0,
+  selectedId: null, focusId: null, activeLocId: null, sort: { key: "priorityScore", dir: -1 }, mode: "demo", maxGap: 1, maxTix: 12, minGap: 0,
   fleetOpen: false, fleetReturnFocus: null };
 
 const COLS = [
@@ -78,9 +71,17 @@ async function init() {
     onSelectCoverageAccount: (id) => {
       if (state.all.some((a) => a.id === id)) {
         state.selectedId = id;
+        if (state.focusId && state.focusId !== id) { state.focusId = null; state.activeLocId = null; }
         render();
       }
     },
+    onPickLocation: (locId) => {
+      if (state.focusId !== parentIdOf(locId)) return;
+      state.activeLocId = locId;
+      renderMap(); renderPanel();
+    },
+    onRouteChange: () => { if (state.focusId && isPhone()) renderMap(); },
+    onShowCoverage: () => { if (state.focusId || state.filters.region !== "all") renderMap(); },
   });
   if (hash.has("brief")) { await runBrief(); $("advisor").scrollIntoView({ block: "start" }); }
   else if (state.focusRequested) {
@@ -106,6 +107,7 @@ function bind() {
     state.filters = { region: "all", risk: "all", equipment: "all", search: "" };
     for (const id of ["f-region", "f-risk", "f-equipment"]) $(id).value = "all";
     $("f-search").value = "";
+    clearFocus();
     render();
   };
   $("colorby").onclick = (e) => {
@@ -129,23 +131,84 @@ function bind() {
     state.sort = { key, dir: state.sort.key === key ? -state.sort.dir : key === "name" || key === "region" ? 1 : -1 };
     renderTable();
   };
-  $("tbody").onclick = (e) => { const tr = e.target.closest("tr"); if (tr) select(tr.dataset.id); };
+  $("tbody").onclick = (e) => { const tr = e.target.closest("tr"); if (tr) { state.focusId = tr.dataset.id; state.activeLocId = tr.dataset.id; select(tr.dataset.id); } };
   const pins = $("map");
-  pins.addEventListener("click", (e) => { const p = e.target.closest(".pin"); if (p) { select(p.dataset.id); suite?.openBriefing(p.dataset.id); } });
+  const bar = $("coverage-phone-bar");
+  const touchHandled = bindNearestTap(pins, ".pin, .loc-marker", (p) => p.dataset.locId || p.dataset.id, (id) => {
+    if (id) { hideTip(); openLocation(id); } else if (state.focusId) { clearFocus(); render(); }
+  });
+  bar.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pb]");
+    if (!b) return;
+    if (b.dataset.pb === "route") suite?.toggleRouteStop(b.dataset.id);
+    else if (b.dataset.pb === "brief") suite?.openBriefing(b.dataset.id, { returnTo: bar });
+    else { const id = state.focusId; clearFocus(); render(); document.querySelector('#pins .pin[data-id="' + id + '"], #pins [data-loc-id="' + id + '"]')?.focus({ preventScroll: true }); }
+  });
+  pins.addEventListener("click", (e) => {
+    if (touchHandled(e)) return;
+    const p = e.target.closest(".pin, .loc-marker");
+    if (p) { hideTip(); openLocation(p.dataset.locId || p.dataset.id); }
+    else if (state.focusId) { clearFocus(); render(); }
+  });
+  pins.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+    const p = e.target.closest(".pin, .loc-marker");
+    if (p) { e.preventDefault(); openLocation(p.dataset.locId || p.dataset.id); }
+  });
+  $("coverage-focus-bar").addEventListener("click", (e) => { if (e.target.closest("[data-clear-focus]")) { clearFocus(); render(); } });
+  $("panel").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pick-loc], [data-show-locs]");
+    if (!b) return;
+    openLocation(b.dataset.pickLoc || b.dataset.showLocs);
+    if (window.matchMedia("(max-width: 1100px)").matches) $("map-wrap").scrollIntoView({ block: "start" });
+  });
+  let lastWidth = 0;
+  window.addEventListener("resize", () => {
+    const w = $("map").clientWidth;
+    if (w && w !== lastWidth) { lastWidth = w; if (state.focusId || state.filters.region !== "all") renderMap(); }
+  });
   pins.addEventListener("pointermove", (e) => {
-    const p = e.target.closest(".pin");
-    if (!p) return hideTip();
-    showTip(state.all.find((a) => a.id === p.dataset.id), e);
+    const p = e.target.closest(".pin, .loc-marker");
+    if (!p || (e.pointerType === "touch" && isPhone())) return hideTip();
+    if (p.classList.contains("loc-sat")) return showSiteTip(p.dataset.locId, e);
+    showTip(state.all.find((a) => a.id === (p.dataset.acctId || p.dataset.id)), e);
   });
   pins.addEventListener("pointerleave", hideTip);
   $("fleet-close").onclick = () => closeFleetDrawer();
   $("fleet-backdrop").onclick = () => closeFleetDrawer();
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.focusId && !state.fleetOpen && $("briefing").hidden && !$("view-coverage").hidden) { clearFocus(); render(); }
     if (e.key === "Escape" && state.fleetOpen) {
       e.preventDefault();
       closeFleetDrawer();
     }
   });
+}
+
+function openLocation(locId) {
+  state.focusId = parentIdOf(locId);
+  state.activeLocId = locId;
+  select(state.focusId);
+  if (isPhone()) { suite?.closeBriefing(); revealMapAndBar($("map-wrap"), $("coverage-phone-bar")); }
+  else suite?.openBriefing(locId);
+}
+
+function clearFocus() {
+  if (!state.focusId) return;
+  state.focusId = null; state.activeLocId = null;
+  suite?.closeBriefing();
+}
+
+// Satellites follow their parent's risk, equipment and search filters, but their own region.
+function coverageView() {
+  const eligible = filterAccounts(state.all, { ...state.filters, region: "all" });
+  const region = state.filters.region;
+  let view = locationView(eligible, { region, focusId: state.focusId });
+  if (state.focusId && (!view.focus || !view.shown.some((l) => l.accountId === state.focusId))) {
+    state.focusId = null; state.activeLocId = null;
+    view = locationView(eligible, { region });
+  }
+  return view;
 }
 
 function select(id) {
@@ -171,51 +234,51 @@ function renderKpis(list) {
     card("k-pm", "Avg PM compliance", k.avgPmCompliance + "%", "scheduled maintenance on time");
 }
 
-// SVG units that render as roughly `px` screen pixels at the current zoom.
-function markerUnits(vb, px = 8) {
-  return zoomMarkerUnits(vb, $("map").clientWidth, px);
-}
-
-const shortName = shortCustomerName;
-
 function renderMap() {
   const list = visible(), ids = new Set(list.map((a) => a.id));
   const region = state.filters.region;
-  const zoomed = region !== "all" && list.length > 0;
+  const view = coverageView();
+  const layout = (view.zoomed || view.focus) && view.shown.length ? layoutLocations(view, $("map").clientWidth, { activeId: state.activeLocId }) : null;
   document.querySelectorAll(".state").forEach((el) => {
     const r = STATE_REGION[el.dataset.st];
     el.classList.toggle("dim", region !== "all" && r !== region);
   });
-  // Region selected: fit the viewBox tightly around every customer location in that region.
-  const vb = zoomed ? regionZoomViewBox(list, project) : null;
-  const k = vb ? vb.w / 975 : 1;
-  $("map").setAttribute("viewBox", vb ? viewBoxString(vb) : "0 0 975 610");
-  $("map").classList.toggle("zoomed", Boolean(vb));
-
-  const ghosts = state.all.filter((a) => !ids.has(a.id)).map((a) => { const [x, y] = project(a.lat, a.lng); return '<circle class="ghost-pin" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (3.5 * k).toFixed(2) + '"/>'; }).join("");
-  const pins = [...list].sort((a, b) => b.walletGap - a.walletGap).map((a) => {
-    const [x, y] = project(a.lat, a.lng);
-    // Zoomed: every customer is an equal, individually labeled marker (no "major dots" hiding smaller accounts).
-    const r = vb ? markerUnits(vb) : radiusFor(a);
-    return '<circle class="pin' + (a.id === state.selectedId ? " selected" : "") + (vb ? " region-pin" : "") + '" data-id="' + esc(a.id) + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + r.toFixed(2) + '" fill="' + colorFor(a) + '"><title>' + esc(a.name) + "</title></circle>";
-  }).join("");
-  let labels = "";
-  if (vb) {
-    labels = layoutRegionLabels(list, { vb, project, markerUnits, clientWidth: $("map").clientWidth }).map((l) =>
-      '<text class="cust-label' + (l.account.id === state.selectedId ? " selected" : "") + '" x="' + l.x.toFixed(1) + '" y="' + l.y.toFixed(1) + '" text-anchor="' + l.anchor + '" font-size="' + l.fontSize.toFixed(2) + '">' + esc(l.text) + "</text>"
-    ).join("");
-  }
-  const sel = state.all.find((a) => a.id === state.selectedId);
-  let ring = "";
-  if (sel && ids.has(sel.id)) { const [x, y] = project(sel.lat, sel.lng); const base = vb ? markerUnits(vb) : radiusFor(sel); ring = '<circle class="ring" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (base + (vb ? markerUnits(vb, 5) : 5)).toFixed(2) + '"/>'; }
-  $("pins").innerHTML = ghosts + pins + ring + labels;
-  $("map-empty").hidden = list.length > 0;
+  const svg = $("map");
+  svg.classList.toggle("zoomed", Boolean(layout));
+  applyFrame(svg, layout);
+  keepMarkerFocus($("pins"), () => {
+    if (layout) {
+      const byId = new Map(state.all.map((a) => [a.id, a]));
+      $("pins").innerHTML = locationLayerSvg(view, layout, { colorFor: (l) => colorFor(byId.get(l.accountId)), activeId: state.activeLocId });
+      return;
+    }
+    svg.setAttribute("viewBox", "0 0 975 610");
+    const ghosts = state.all.filter((a) => !ids.has(a.id)).map((a) => { const [x, y] = project(a.lat, a.lng); return '<circle class="ghost-pin" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.50"/>'; }).join("");
+    const pins = [...list].sort((a, b) => b.walletGap - a.walletGap).map((a) => {
+      const [x, y] = project(a.lat, a.lng);
+      return '<circle class="pin' + (a.id === state.selectedId ? " selected" : "") + '" data-id="' + esc(a.id) + '" tabindex="0" role="button" aria-label="' + esc(a.name + ", " + a.city + ", " + a.state + ", corporate office") + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + radiusFor(a).toFixed(2) + '" fill="' + colorFor(a) + '"><title>' + esc(a.name) + "</title></circle>";
+    }).join("");
+    const sel = state.all.find((a) => a.id === state.selectedId);
+    let ring = "";
+    if (sel && ids.has(sel.id)) { const [x, y] = project(sel.lat, sel.lng); ring = '<circle class="ring" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (radiusFor(sel) + 5).toFixed(2) + '"/>'; }
+    $("pins").innerHTML = ghosts + pins + ring;
+  });
+  $("map-empty").hidden = list.length > 0 || Boolean(layout);
+  if (Boolean(layout) !== state.legendLoc) { state.legendLoc = Boolean(layout); renderLegend(); }
+  const fb = $("coverage-focus-bar");
+  const phone = isPhone();
+  fb.hidden = !view.focus || phone;
+  fb.innerHTML = phone ? "" : focusBarHtml(view, region, (l) => l.region);
+  renderPhoneBar($("coverage-phone-bar"), $("coverage-phone-live"), phone ? phoneBar(view, { activeId: state.activeLocId, routeIds: suite?.routeIds() || [], region }) : { text: "", html: "" });
+  const lg = $("coverage-loc-legend");
+  lg.hidden = !layout;
+  lg.innerHTML = layout ? LEGEND_HTML + '<span class="hint">Satellite color reflects the parent account · tap a marker for details</span>' : "";
 
   const bar = $("coverage-zoom-bar");
   if (bar) {
     bar.hidden = region === "all";
     if (region !== "all") {
-      bar.innerHTML = '<span><b>' + esc(region) + '</b> · ' + list.length + ' customer location' + (list.length === 1 ? "" : "s") + ' shown · tap a marker for the customer briefing</span>' +
+      bar.innerHTML = '<span><b>' + esc(region) + '</b> · ' + locationCountLabel(view.shown) + '</span>' +
         '<button type="button" class="ghost btn-sm" id="coverage-zoom-reset">Show all regions</button>';
       $("coverage-zoom-reset").onclick = () => { state.filters.region = "all"; $("f-region").value = "all"; render(); };
     }
@@ -229,7 +292,7 @@ function renderLegend() {
   if (state.metric === "risk") left = ["high", "medium", "low"].map((t) => '<span class="item"><span class="dot" style="background:' + RISK_COLORS[t] + '"></span>' + t[0].toUpperCase() + t.slice(1) + " risk</span>").join("");
   else if (state.metric === "gap") left = '<span class="item">' + usdShort(state.minGap) + '<span class="bar" style="background:' + gradient(GAP_STOPS) + '"></span>' + usdShort(state.maxGap) + " Parts Opportunity</span>";
   else left = '<span class="item">0<span class="bar" style="background:' + gradient(TIX_STOPS) + '"></span>' + state.maxTix + "+ open tickets</span>";
-  $("legend").innerHTML = left + '<span class="size">Pin size = Parts Opportunity ' + sizes + "</span>";
+  $("legend").innerHTML = left + ($("map").classList.contains("loc-mode") ? "" : '<span class="size">Pin size = Parts Opportunity ' + sizes + "</span>");
 }
 
 function showTip(a, e) {
@@ -240,6 +303,20 @@ function showTip(a, e) {
     '<div class="row"><span>Parts capture</span><b>' + a.partsCapturePct + "%</b></div>" +
     '<div class="row"><span>Open tickets</span><b>' + a.openTickets + "</b></div>" +
     '<div class="row"><span></span><span class="tl">' + esc(openBreakdownLabel(a.openTickets)) + "</span></div>";
+  placeTip(e);
+}
+
+function showSiteTip(locId, e) {
+  const parent = state.all.find((a) => a.id === parentIdOf(locId));
+  const s = parent && locationsFor(parent).find((l) => l.id === locId);
+  if (!s) return hideTip();
+  const row = (k, v) => '<div class="row"><span>' + k + "</span><b>" + esc(v) + "</b></div>";
+  $("tooltip").innerHTML = "<b>" + esc(s.locationName) + '</b><div class="tl">Satellite location</div>' + row("Type", s.type) + row("City", s.city + ", " + s.state) + row("Parent account", parent.name);
+  placeTip(e);
+}
+
+function placeTip(e) {
+  const t = $("tooltip");
   t.hidden = false;
   const box = $("map-wrap").getBoundingClientRect();
   let x = e.clientX - box.left + 14, y = e.clientY - box.top + 14;
@@ -259,7 +336,7 @@ function renderPanel() {
   const inScope = visible().some((x) => x.id === a.id);
   const ticketsHref = triageTicketsUrl(a);
   $("panel").innerHTML =
-    '<div><span class="risk ' + a.riskTier + '">' + a.riskTier + " risk · score " + a.riskScore.toFixed(0) + '</span><div class="pname" style="margin-top:8px">' + esc(a.name) + '</div><div class="ploc">' + esc(a.city + ", " + a.state + " · " + a.region) + "</div></div>" +
+    '<div><span class="risk ' + a.riskTier + '">' + a.riskTier + " risk · score " + a.riskScore.toFixed(0) + '</span><div class="pname" style="margin-top:8px">' + esc(a.name) + '</div><div class="ploc">' + esc(a.city + ", " + a.state + " · " + a.region) + " · " + locChip(a) + "</div></div>" +
     '<div class="pmetrics">' +
       m("Annual Parts Spend", usd(a.partsWallet)) + m("Parts Opportunity", usd(a.walletGap)) +
       m("12-mo upside", usd(a.upside)) +
@@ -267,7 +344,7 @@ function renderPanel() {
       '<a class="m m-action m-ext" id="open-tickets" href="' + esc(ticketsHref) + '" target="_blank" rel="noopener noreferrer"><div class="l">Open tickets</div><div class="v">' + a.openTickets + ' <span class="ext" aria-hidden="true">↗</span></div><div class="hint-inline">Open in triage</div></a>' +
       m("PM compliance", a.pmCompliancePct + "%") + "</div>" +
     '<div class="open-breakdown" id="open-breakdown">Open tickets: ' + a.openTickets + ' · ' + esc(openBreakdownLabel(a.openTickets)) + ' in the triage queue</div>' +
-    '<div><h3>Parts capture ' + a.partsCapturePct + "% → target " + a.targetCapturePct + '%</h3><div class="bar-track"><div class="bar-fill" style="width:' + a.partsCapturePct + '%"></div><div class="bar-target" style="left:' + a.targetCapturePct + '%"></div></div></div>' +
+        '<div><h3>Parts capture ' + a.partsCapturePct + "% → target " + a.targetCapturePct + '%</h3><div class="bar-track"><div class="bar-fill" style="width:' + a.partsCapturePct + '%"></div><div class="bar-target" style="left:' + a.targetCapturePct + '%"></div></div></div>' +
     '<div><h3>Equipment mix</h3><div class="mix">' + mix + '</div><div class="mixlegend">' + mixLegend + "</div></div>" +
     '<div><h3>Risk signals · last visit ' + a.daysSinceVisit + " days ago</h3><ul class=\"signals\">" + signals + "</ul></div>" +
     '<div class="pnote">' + esc(a.note) + "</div>" +
@@ -275,6 +352,12 @@ function renderPanel() {
   $("analyze-one").onclick = () => { runBrief(a.id); $("advisor").scrollIntoView({ behavior: "smooth", block: "start" }); };
   $("open-fleet").onclick = () => openFleetDrawer(a);
   if (state.fleetOpen) fillFleetDrawer(a);
+}
+function locChip(a) {
+  const n = satellitesFor(a).length;
+  if (!n) return "";
+  return state.focusId === a.id ? '<span class="loc-chip">' + n + ' satellites shown</span>'
+    : '<button type="button" class="loc-chip" data-show-locs="' + esc(a.id) + '" aria-label="Show ' + n + ' satellite locations on the map">Show ' + n + ' satellites</button>';
 }
 const m = (l, v) => '<div class="m"><div class="l">' + l + '</div><div class="v">' + v + "</div></div>";
 

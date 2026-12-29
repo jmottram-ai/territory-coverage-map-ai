@@ -92,10 +92,11 @@ test("Route Planner has the region selector, zoom bar, and outside-region note; 
   assert.match(HTML, /id="route-zoom-bar"/);
   assert.match(HTML, /id="route-outside-note"/);
   assert.match(UI, /Show all regions/);
-  assert.match(UI, /regionZoomViewBox\(filter\.inRegion, project\)/);
-  assert.match(UI, /layoutRegionLabels\(filter\.inRegion/);
-  assert.match(APP, /regionZoomViewBox\(list, project\)/);
-  assert.match(APP, /layoutRegionLabels\(list/);
+  for (const src of [UI, APP]) {
+    assert.match(src, /locationView\(/);
+    assert.match(src, /layoutLocations\(/);
+    assert.match(src, /locationLayerSvg\(/);
+  }
   assert.doesNotMatch(APP, /cands\.find/, "Coverage label placement should not be duplicated in app.js");
 });
 
