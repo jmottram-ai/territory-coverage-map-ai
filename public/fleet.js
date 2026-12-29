@@ -210,7 +210,7 @@ function unitFor(account, category, index, seq, rand) {
 }
 
 /** Exact URL the Open Tickets control opens for an account. */
-export function triageTicketsUrl(account) {
+export function triageTicketsUrl(account, from) {
   return (
     TRIAGE_ORIGIN +
     "/?account=" +
@@ -218,7 +218,8 @@ export function triageTicketsUrl(account) {
     "&accountName=" +
     encodeURIComponent(account.name) +
     "&openTickets=" +
-    account.openTickets
+    account.openTickets +
+    (from === "field-sales" ? "&from=" + from : "")
   );
 }
 
