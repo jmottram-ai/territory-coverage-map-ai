@@ -7,7 +7,7 @@ import vm from "node:vm";
 const EXPECTED_DATE = "Dec 29";
 const EXPECTED_NOTES = [
   "Select a customer to dim the other accounts and see that customer's satellite locations, such as yards, shops and quarries.",
-  "Select a region to see every corporate office and satellite location in it.",
+  "Select a region to see its corporate offices and satellite locations.",
   "Add any location as a route stop, then use Shortest order to cut the miles from your first stop."
 ];
 
