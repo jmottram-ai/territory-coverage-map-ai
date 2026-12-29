@@ -1,3 +1,4 @@
+import { HOME_ICON_SOURCES, serveHomeIcon } from "./home-icons.js";
 /**
  * Cloudflare Worker: JSON API for the Territory & Aftermarket Coverage Map.
  * Static UI + map geometry are served by the Assets binding (./public); only /api/* runs this code first.
@@ -186,6 +187,7 @@ export async function handleRequest(request, env, fetchImpl) {
       },
     });
   }
+  if (HOME_ICON_SOURCES.has(url.pathname)) return serveHomeIcon(request, url, env, fetchImpl || fetch);
   if (url.protocol === "http:" && !isLocalhost(url.hostname)) {
     const target = new URL(request.url);
     target.protocol = "https:";
