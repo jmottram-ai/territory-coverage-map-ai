@@ -31,7 +31,8 @@ The app combines the territory coverage map and the field sales CRM into one app
 
 Each dot on the default map is a customer's corporate office. The 30 customers have 102 synthetic satellite locations (2–5 each), such as yards, shops, quarries and plants.
 
-- **Select a customer** on the Coverage or Route Planner map to dim every other account and show its satellites as hollow diamonds. **Clear customer** restores the corporate-only map.
+- **Select a customer** on the Coverage or Route Planner map to dim every other account and show its satellites as hollow diamonds. The map zooms to that customer's locations and the three nearest other offices. **Clear customer** restores the corporate-only map.
+- **On phones**, tapping a dot keeps the map in view and shows a compact bar under it with **+ Route**, **View briefing** and **Clear**. A tap selects the nearest marker within 22px.
 - **Select a region** to see every corporate office and satellite in it. Each satellite belongs to the coverage region and branch territory of its own state. With a customer also selected, the zoom holds and a note counts any of that customer's satellites outside the region.
 - **Route to any location.** Corporate offices and satellites can both be stops, including several for one customer. Mileage and the Google Maps, Apple Maps and Waze links use each stop's own address or coordinates.
 - **Shortest order.** Stops stay in the order added until this button is pressed. Stop #1 stays fixed; the rest are reordered exactly (Held–Karp) up to 11 stops, and by nearest neighbor plus 2-opt above that. A route is never made longer.

@@ -672,8 +672,8 @@ svg.loc-mode .borders{stroke-width:1}
 .loc-marker{cursor:pointer;outline:none}
 .loc-shape{vector-effect:non-scaling-stroke;stroke-width:1.75;stroke-linejoin:round}
 .loc-sat .loc-shape{stroke-width:2.25}
-.loc-marker.dimmed{opacity:.16}
-.loc-marker.dimmed:hover,.loc-marker.dimmed:focus-visible{opacity:.6}
+.loc-marker.dimmed{opacity:.32}
+.loc-marker.dimmed:hover,.loc-marker.dimmed:focus-visible{opacity:.7}
 .loc-halo{fill:none;stroke:transparent;stroke-width:2;vector-effect:non-scaling-stroke;pointer-events:none}
 .loc-marker:hover .loc-halo,.loc-marker.active .loc-halo{stroke:rgba(255,255,255,.8)}
 .loc-marker:focus-visible .loc-halo{stroke:#fde68a;stroke-width:3}
@@ -719,6 +719,18 @@ svg.loc-mode .borders{stroke-width:1}
 button.loc-chip{background:none;border:0;padding:0;font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 button.loc-chip:hover{color:#fff}
 button.loc-chip:focus-visible{outline:2px solid #fde68a;outline-offset:2px}
+
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.phone-bar{margin-top:8px;padding:10px;border-radius:10px;background:#0a1529;border:1px solid rgba(125,211,252,.5)}
+.phone-bar[hidden]{display:none}
+.pb-text{display:flex;flex-direction:column;gap:2px;margin-bottom:8px;font-size:12.5px;color:#b6c6de;line-height:1.35}
+.pb-text b{font-size:14.5px;color:#f1f5f9}
+.pb-note{color:#fcd34d;font-weight:600}
+.pb-actions{display:flex;gap:6px}
+.pb-btn{flex:1 1 auto;min-height:44px;padding:0 10px;border-radius:9px;border:1px solid rgba(96,165,250,.45);background:rgba(15,37,71,.8);color:#e2e8f0;font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+.pb-main{background:#2563EB;border-color:#3b82f6;color:#fff}
+.pb-route.on{background:rgba(16,185,129,.2);border-color:#34d399;color:#a7f3d0}
+.pb-btn:focus-visible{outline:2px solid #fde68a;outline-offset:2px}
 
 /* === Route Planner region zoom === */
 .route-region-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}

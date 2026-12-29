@@ -43,7 +43,7 @@ import {
   DEMO_TODAY_ISO,
 } from "/briefing.js";
 import { locationView, locationCountLabel, resolveStops, allLocations, locationsFor, satellitesFor, parentIdOf, shortestOrder } from "/locations.js";
-import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, siteCardHtml, siteListHtml, keepMarkerFocus, LEGEND_HTML } from "/location-map.js";
+import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, siteCardHtml, siteListHtml, keepMarkerFocus, LEGEND_HTML, isPhone, phoneBar, renderPhoneBar, revealMapAndBar, bindNearestTap } from "/location-map.js";
 const STORAGE_KEY = "field_sales_crm_v1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -71,7 +71,7 @@ function saveStorage(data) {
   }
 }
 
-export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, onSelectCoverageAccount, onPickLocation, onShowCoverage }) {
+export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, onSelectCoverageAccount, onPickLocation, onShowCoverage, onRouteChange }) {
   const enrichedBase = baseAccounts.map((a) => enrichAccountCrm(a));
   const enrichedProspects = SYNTHETIC_PROSPECTS.map((p) => enrichAccountCrm(p));
   const defaultAccounts = [...enrichedBase, ...enrichedProspects];
@@ -235,6 +235,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     renderCrmMap();
     renderCrmPanel();
     renderRouteView();
+    if (crm.view === "coverage" && onRouteChange) onRouteChange();
   }
 
   // --- CRM Tab Rendering ---
@@ -800,7 +801,9 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     // Region or customer selected: location layer. Route stops outside the frame widen the fit so they stay visible.
     const layout = view.zoomed || view.focus ? layoutLocations(view, cw, { extra: stops, stops, activeId: view.focus ? crm.activeLocId : null }) : null;
     const fb = $("route-focus-bar");
-    if (fb) { fb.hidden = !view.focus; fb.innerHTML = focusBarHtml(view, crm.routeRegion, routeRegionOf); }
+    const phone = isPhone();
+    if (fb) { fb.hidden = !view.focus || phone; fb.innerHTML = phone ? "" : focusBarHtml(view, crm.routeRegion, routeRegionOf); }
+    if ($("routes-phone-bar")) renderPhoneBar($("routes-phone-bar"), $("routes-phone-live"), phone ? phoneBar(view, { activeId: crm.activeLocId, routeIds: crm.routeIds, region: crm.routeRegion, regionOf: routeRegionOf }) : { text: "", html: "" });
     const lg = $("route-loc-legend");
     if (lg) { lg.hidden = !layout; lg.innerHTML = layout ? LEGEND_HTML + '<span class="hint">Tap a marker to view it or add it as a stop</span>' : ""; }
     if (svg) {
@@ -1310,9 +1313,10 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     return allCrmAccounts().find((a) => a.id === id) || null;
   }
 
-  function openBriefing(id, { expand = false } = {}) {
+  function openBriefing(id, { expand = false, returnTo = null } = {}) {
     const acct = findAnyAccount(parentIdOf(id));
     if (!acct) return;
+    crm.returnTo = returnTo;
     crm.briefingId = acct.id;
     crm.activeLocId = id;
     if (crm.view === "routes") crm.routeFocusId = acct.id;
@@ -1321,9 +1325,27 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     renderBriefing();
     renderRouteView();
     if (onSelectCoverageAccount) onSelectCoverageAccount(acct.id);
+    if (returnTo) $("briefing-close")?.focus({ preventScroll: true });
+  }
+
+  // Map taps on phones select on the map first; the briefing opens from the bar.
+  function tapRouteLocation(id) {
+    if (!isPhone()) return openBriefing(id);
+    if (crm.briefingId) closeBriefing();
+    crm.routeFocusId = parentIdOf(id);
+    crm.activeLocId = id;
+    renderRouteView();
+    revealMapAndBar($("route-map-wrap"), $("routes-phone-bar"));
+  }
+
+  function dismissBriefing() {
+    const back = crm.returnTo;
+    closeBriefing();
+    back?.querySelector('[data-pb="brief"]')?.focus({ preventScroll: true });
   }
 
   function closeBriefing() {
+    crm.returnTo = null;
     crm.briefingId = null;
     crm.briefingExpanded = false;
     const el = $("briefing");
@@ -1549,8 +1571,11 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       body.scrollTop = 0;
     }));
     $("brief-show-map")?.addEventListener("click", () => {
-      closeBriefing();
-      $(onRoutes ? "route-map-wrap" : "map-wrap")?.scrollIntoView({ block: "center" });
+      const back = crm.returnTo;
+      dismissBriefing();
+      const wrap = $(onRoutes ? "route-map-wrap" : "map-wrap");
+      if (back) revealMapAndBar(wrap, back);
+      else wrap?.scrollIntoView({ block: "center" });
     });
     const onToggleRoute = () => {
       toggleRouteStop(site.id);
@@ -1692,9 +1717,13 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   });
 
   const routeMapEl = $("route-map");
+  const touchHandled = routeMapEl && bindNearestTap(routeMapEl, "[data-cust-id][tabindex]", (d) => d.dataset.custId, (id) => {
+    if (id) tapRouteLocation(id); else if (crm.routeFocusId) clearRouteFocus();
+  });
   routeMapEl?.addEventListener("click", (e) => {
+    if (touchHandled(e)) return;
     const dot = e.target.closest("[data-cust-id]");
-    if (dot) openBriefing(dot.dataset.custId);
+    if (dot) tapRouteLocation(dot.dataset.custId);
     else if (crm.routeFocusId) clearRouteFocus();
   });
   function clearRouteFocus() {
@@ -1702,13 +1731,25 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     crm.activeLocId = null;
     closeBriefing();
   }
+  const routeBar = $("routes-phone-bar");
+  routeBar?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pb]");
+    if (!b) return;
+    if (b.dataset.pb === "route") toggleRouteStop(b.dataset.id);
+    else if (b.dataset.pb === "brief") openBriefing(b.dataset.id, { returnTo: routeBar });
+    else {
+      const q = CSS.escape(crm.routeFocusId || "");
+      clearRouteFocus();
+      routeMapEl.querySelector('[tabindex][data-cust-id="' + q + '"]')?.focus({ preventScroll: true });
+    }
+  });
   $("route-focus-bar")?.addEventListener("click", (e) => { if (e.target.closest("[data-clear-focus]")) clearRouteFocus(); });
   routeMapEl?.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" && e.key !== " ") return;
     const dot = e.target.closest("[data-cust-id]");
     if (dot) {
       e.preventDefault();
-      openBriefing(dot.dataset.custId);
+      tapRouteLocation(dot.dataset.custId);
     }
   });
 
@@ -1730,7 +1771,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   });
   $("near-me-list")?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-near-id]");
-    if (b) openBriefing(b.dataset.nearId);
+    if (b) tapRouteLocation(b.dataset.nearId);
   });
 
   $("crm-zoom-bar")?.addEventListener("click", (e) => {
@@ -1741,12 +1782,12 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     renderCrmList();
   });
 
-  $("briefing-close")?.addEventListener("click", closeBriefing);
+  $("briefing-close")?.addEventListener("click", dismissBriefing);
   const toggleExpand = () => setBriefingExpanded(!crm.briefingExpanded);
   $("briefing-expand")?.addEventListener("click", toggleExpand);
   $("briefing-expand-2")?.addEventListener("click", toggleExpand);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && crm.briefingId) closeBriefing();
+    if (e.key === "Escape" && crm.briefingId) dismissBriefing();
     else if (e.key === "Escape" && crm.view === "routes" && crm.routeFocusId) clearRouteFocus();
   });
   // Swipe the sheet handle up to expand, down to collapse or close (mobile).
@@ -1761,7 +1802,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     if (dy < -40) setBriefingExpanded(true);
     else if (dy > 40) {
       if (crm.briefingExpanded) setBriefingExpanded(false);
-      else closeBriefing();
+      else dismissBriefing();
     }
   });
 
@@ -1814,5 +1855,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     setView,
     openBriefing,
     closeBriefing,
+    toggleRouteStop,
+    routeIds: () => crm.routeIds,
   };
 }

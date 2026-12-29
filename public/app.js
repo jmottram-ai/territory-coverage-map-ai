@@ -3,7 +3,7 @@ import { project } from "/projection.js";
 import { buildFleetProfile, triageTicketsUrl, openBreakdownLabel, requestedAccountId } from "/fleet.js";
 import { initFieldSalesSuite } from "/field-sales-ui.js";
 import { STATE_REGION, locationView, locationCountLabel, satellitesFor, locationsFor, parentIdOf } from "/locations.js";
-import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, keepMarkerFocus, LEGEND_HTML } from "/location-map.js";
+import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, keepMarkerFocus, LEGEND_HTML, isPhone, phoneBar, renderPhoneBar, revealMapAndBar, bindNearestTap } from "/location-map.js";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -80,6 +80,7 @@ async function init() {
       state.activeLocId = locId;
       renderMap(); renderPanel();
     },
+    onRouteChange: () => { if (state.focusId && isPhone()) renderMap(); },
     onShowCoverage: () => { if (state.focusId || state.filters.region !== "all") renderMap(); },
   });
   if (hash.has("brief")) { await runBrief(); $("advisor").scrollIntoView({ block: "start" }); }
@@ -132,7 +133,19 @@ function bind() {
   };
   $("tbody").onclick = (e) => { const tr = e.target.closest("tr"); if (tr) { state.focusId = tr.dataset.id; state.activeLocId = tr.dataset.id; select(tr.dataset.id); } };
   const pins = $("map");
+  const bar = $("coverage-phone-bar");
+  const touchHandled = bindNearestTap(pins, ".pin, .loc-marker", (p) => p.dataset.locId || p.dataset.id, (id) => {
+    if (id) { hideTip(); openLocation(id); } else if (state.focusId) { clearFocus(); render(); }
+  });
+  bar.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-pb]");
+    if (!b) return;
+    if (b.dataset.pb === "route") suite?.toggleRouteStop(b.dataset.id);
+    else if (b.dataset.pb === "brief") suite?.openBriefing(b.dataset.id, { returnTo: bar });
+    else { const id = state.focusId; clearFocus(); render(); document.querySelector('#pins .pin[data-id="' + id + '"], #pins [data-loc-id="' + id + '"]')?.focus({ preventScroll: true }); }
+  });
   pins.addEventListener("click", (e) => {
+    if (touchHandled(e)) return;
     const p = e.target.closest(".pin, .loc-marker");
     if (p) { hideTip(); openLocation(p.dataset.locId || p.dataset.id); }
     else if (state.focusId) { clearFocus(); render(); }
@@ -156,7 +169,7 @@ function bind() {
   });
   pins.addEventListener("pointermove", (e) => {
     const p = e.target.closest(".pin, .loc-marker");
-    if (!p) return hideTip();
+    if (!p || (e.pointerType === "touch" && isPhone())) return hideTip();
     if (p.classList.contains("loc-sat")) return showSiteTip(p.dataset.locId, e);
     showTip(state.all.find((a) => a.id === (p.dataset.acctId || p.dataset.id)), e);
   });
@@ -176,7 +189,8 @@ function openLocation(locId) {
   state.focusId = parentIdOf(locId);
   state.activeLocId = locId;
   select(state.focusId);
-  suite?.openBriefing(locId);
+  if (isPhone()) { suite?.closeBriefing(); revealMapAndBar($("map-wrap"), $("coverage-phone-bar")); }
+  else suite?.openBriefing(locId);
 }
 
 function clearFocus() {
@@ -252,8 +266,10 @@ function renderMap() {
   $("map-empty").hidden = list.length > 0 || Boolean(layout);
   if (Boolean(layout) !== state.legendLoc) { state.legendLoc = Boolean(layout); renderLegend(); }
   const fb = $("coverage-focus-bar");
-  fb.hidden = !view.focus;
-  fb.innerHTML = focusBarHtml(view, region, (l) => l.region);
+  const phone = isPhone();
+  fb.hidden = !view.focus || phone;
+  fb.innerHTML = phone ? "" : focusBarHtml(view, region, (l) => l.region);
+  renderPhoneBar($("coverage-phone-bar"), $("coverage-phone-live"), phone ? phoneBar(view, { activeId: state.activeLocId, routeIds: suite?.routeIds() || [], region }) : { text: "", html: "" });
   const lg = $("coverage-loc-legend");
   lg.hidden = !layout;
   lg.innerHTML = layout ? LEGEND_HTML + '<span class="hint">Satellite color reflects the parent account · tap a marker for details</span>' : "";

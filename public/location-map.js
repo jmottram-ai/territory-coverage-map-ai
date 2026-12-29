@@ -4,7 +4,7 @@
 import { project } from "./projection.js";
 import { haversineMiles } from "./crm.js";
 import { viewBoxString, shortCustomerName } from "./briefing.js";
-import { locationViewBox, spreadMarkers, placeLabels, locationAriaLabel, locationsFor } from "./locations.js";
+import { nearestOtherOffices, nearestMarker, isTap, locationViewBox, spreadMarkers, placeLabels, locationAriaLabel, locationsFor } from "./locations.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const f = (n) => n.toFixed(2);
@@ -18,7 +18,13 @@ export function layoutLocations(view, clientWidth, { extra = [], stops = [], act
   const phone = cw < 560;
   const ids = new Set(view.shown.map((l) => l.id));
   const locs = [...view.shown, ...extra.filter((l) => !ids.has(l.id))];
-  const base = view.zoomed ? view.shown : locs.filter((l) => l.accountId === view.focus?.id);
+  let base = view.shown;
+  if (!view.zoomed) {
+    // Customer only: keep the nearest other offices in frame so the dimming reads in context.
+    const own = locs.filter((l) => l.accountId === view.focus?.id);
+    const hq = own.find((l) => l.kind === "corporate");
+    base = hq ? [...own, ...nearestOtherOffices(hq, view.shown, 3)] : own;
+  }
   let vb = locationViewBox(base, project, cw);
   if (!vb) return null;
   const clipped = extra.some((l) => { const [x, y] = project(l.lat, l.lng); return x < vb.x || x > vb.x + vb.w || y < vb.y || y > vb.y + vb.h; });
@@ -155,4 +161,91 @@ export function keepMarkerFocus(layer, fn) {
   if (!id) return;
   const q = CSS.escape(id);
   layer.querySelector('[tabindex][data-loc-id="' + q + '"],[tabindex][data-cust-id="' + q + '"],[tabindex][data-id="' + q + '"]')?.focus({ preventScroll: true });
+}
+
+// --- Phone selection bar and touch handling ---
+
+/** Width at which the briefing becomes a bottom sheet over the map. */
+export const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+
+/** Text and markup for the compact phone bar. */
+export function phoneBar(view, { activeId = null, routeIds = [], region = "all", regionOf = (l) => l.region } = {}) {
+  if (!view.focus) return { text: "", html: "" };
+  const n = view.focusSatelliteCount;
+  const count = n ? n + " satellite location" + (n === 1 ? "" : "s") : "No satellite locations";
+  const locs = locationsFor(view.focus);
+  const active = locs.find((l) => l.id === activeId) || locs[0];
+  const site = active.kind === "satellite" ? active : null;
+  const idx = routeIds.indexOf(active.id);
+  const notes = [];
+  if (view.outsideCount) notes.push(view.outsideNote + " (" + [...new Set(view.outside.map(regionOf))].join(", ") + ")");
+  if (view.corpOutside) notes.push("Corporate office is outside " + region);
+  const title = site ? site.locationName : view.focus.name;
+  const sub = site ? site.type + " · " + view.focus.name + " · " + count : count;
+  const text = [title, sub, ...notes, idx >= 0 ? "On route, stop " + (idx + 1) : ""].filter(Boolean).join(". ");
+  const html = '<div class="pb-text"><b>' + esc(title) + "</b><span>" + esc(sub) + "</span>" +
+    notes.map((t) => '<span class="pb-note">' + esc(t) + "</span>").join("") + "</div>" +
+    '<div class="pb-actions">' +
+    '<button type="button" class="pb-btn pb-route' + (idx >= 0 ? " on" : "") + '" data-pb="route" data-id="' + esc(active.id) + '" aria-pressed="' + (idx >= 0) + '" aria-label="' + esc((idx >= 0 ? "Stop " + (idx + 1) + ". Remove " : "Add ") + active.name + (idx >= 0 ? " from route" : " to route")) + '">' + (idx >= 0 ? "✓ Stop " + (idx + 1) : "+ Route") + "</button>" +
+    '<button type="button" class="pb-btn pb-main" data-pb="brief" data-id="' + esc(active.id) + '">View briefing</button>' +
+    '<button type="button" class="pb-btn" data-pb="clear" aria-label="Clear customer">Clear</button></div>';
+  return { text, html };
+}
+
+/** Render the phone bar, keeping focus on the same button and announcing only real changes. */
+export function renderPhoneBar(bar, live, content) {
+  if (bar.dataset.html === content.html) return;
+  const key = bar.contains(document.activeElement) ? document.activeElement.dataset.pb : null;
+  bar.dataset.html = content.html;
+  bar.hidden = !content.html;
+  bar.innerHTML = content.html;
+  if (live.textContent !== content.text) live.textContent = content.text;
+  if (key) bar.querySelector('[data-pb="' + key + '"]')?.focus({ preventScroll: true });
+}
+
+/** Scroll just enough to show both the map and the bar between fixed page chrome. */
+export function revealMapAndBar(wrap, bar) {
+  if (!bar || bar.hidden) return;
+  const vh = window.innerHeight;
+  let top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, bottom = vh;
+  for (const el of document.querySelectorAll("header, .tabbar")) {
+    const pos = getComputedStyle(el).position;
+    if (pos !== "fixed" && pos !== "sticky") continue;
+    const r = el.getBoundingClientRect();
+    if (r.top > vh / 2) bottom = Math.min(bottom, r.top); else top = Math.max(top, r.bottom);
+  }
+  const a = wrap.getBoundingClientRect().top, b = bar.getBoundingClientRect().bottom;
+  const gap = 8;
+  let dy = 0;
+  if (a < top + gap || b - a > bottom - top - 2 * gap) dy = a - (top + gap);
+  else if (b > bottom - gap) dy = b - (bottom - gap);
+  if (Math.abs(dy) > 1) window.scrollBy({ top: dy, behavior: "instant" });
+}
+
+/**
+ * Touch taps on a map select the nearest marker. onTap(id | null). Returns a function telling
+ * the click handler whether this click was a touch that has already been handled.
+ */
+export function bindNearestTap(svg, selector, idOf, onTap) {
+  let start = null, touch = false;
+  svg.addEventListener("pointerdown", (e) => {
+    touch = (e.pointerType === "touch" || e.pointerType === "pen") && isPhone();
+    start = touch ? { x: e.clientX, y: e.clientY, cancelled: false } : null;
+  });
+  svg.addEventListener("pointermove", (e) => { if (start && !isTap(start, { x: e.clientX, y: e.clientY })) start.cancelled = true; });
+  svg.addEventListener("pointercancel", () => { if (start) start.cancelled = true; });
+  return (e) => {
+    if (!touch || e.detail === 0 || e.pointerType === "mouse") return false;
+    const s = start; start = null; touch = false;
+    if (!isTap(s, { x: e.clientX, y: e.clientY })) return true;
+    const m = svg.getScreenCTM();
+    if (!m) return false;
+    const pts = [...svg.querySelectorAll(selector)].map((el) => {
+      const c = el.matches("circle") ? el : el.querySelector("circle");
+      const p = new DOMPoint(c.cx.baseVal.value, c.cy.baseVal.value).matrixTransform(m);
+      return { x: p.x, y: p.y, id: idOf(el) };
+    });
+    onTap(nearestMarker(pts, e.clientX, e.clientY)?.id || null);
+    return true;
+  };
 }

@@ -299,6 +299,36 @@ export function locationView(accounts, { region = "all", focusId = null, regionO
 
 // --- Layout ---
 
+/** The n corporate offices of other customers closest to the given office. */
+export function nearestOtherOffices(office, offices, n = 3) {
+  return offices
+    .filter((o) => o.accountId !== office.accountId && o.kind !== "satellite")
+    .map((o) => ({ o, d: haversineMiles(office.lat, office.lng, o.lat, o.lng) }))
+    .sort((a, b) => a.d - b.d || a.o.id.localeCompare(b.o.id))
+    .slice(0, n)
+    .map((x) => x.o);
+}
+
+export const TAP_RADIUS_PX = 22;
+
+/**
+ * Nearest marker to a tap, in screen pixels. points are in paint order; on an exact tie the
+ * marker painted on top wins. Returns null when nothing is within radius.
+ */
+export function nearestMarker(points, x, y, radius = TAP_RADIUS_PX) {
+  let best = null, bestD = Infinity;
+  for (const p of points) {
+    const d = Math.hypot(p.x - x, p.y - y);
+    if (d <= radius && d <= bestD) { best = p; bestD = d; }
+  }
+  return best;
+}
+
+/** A press that travelled more than slop pixels is a drag or scroll, not a tap. */
+export function isTap(start, end, slop = 10) {
+  return !start || (!start.cancelled && Math.hypot(end.x - start.x, end.y - start.y) <= slop);
+}
+
 /** Tighter fit than the corporate-only zoom; phones get a taller frame so dense clusters have room. */
 export function locationViewBox(locs, projectFn, clientWidth) {
   const pts = locs.map((l) => projectFn(l.lat, l.lng));
@@ -343,7 +373,7 @@ export function spreadMarkers(items, minDist, vb, margin) {
 
 /** Place labels in priority order and drop any that would collide. */
 export function placeLabels(markers, { vb, fontSize, gap }) {
-  const placed = markers.map((m) => [m.x - m.r - gap / 2, m.y - m.r - gap / 2, m.x + m.r + gap / 2, m.y + m.r + gap / 2]);
+  const placed = markers.filter((m) => !m.dim).map((m) => [m.x - m.r - gap / 2, m.y - m.r - gap / 2, m.x + m.r + gap / 2, m.y + m.r + gap / 2]);
   const out = [];
   const order = markers.filter((m) => m.label).sort((a, b) => (a.priority ?? 9) - (b.priority ?? 9));
   for (const m of order) {
@@ -442,21 +472,23 @@ export function shortestOrder(stops) {
  * Exact shortest open path that visits any k of the given points (branch and bound over
  * simple paths). Used for the territory comparison, not in the UI.
  */
-export function shortestSubsetPath(points, k) {
+export function shortestSubsetPath(points, k, { onePerCustomer = false } = {}) {
   const D = matrix(points), n = points.length;
   let best = Infinity, bestPath = [];
   if (k <= 0 || n < k) return null;
   const nbrs = D.map((row) => row.map((d, j) => j).sort((a, b) => row[a] - row[b]));
   const used = new Array(n).fill(false), path = [];
+  const group = points.map((p, i) => (onePerCustomer ? points.findIndex((q) => q.accountId === p.accountId) : i));
+  if (new Set(group).size < k) return null;
   const walk = (cur, c) => {
     if (path.length === k) { if (c < best) { best = c; bestPath = [...path]; } return; }
     for (const j of nbrs[cur]) {
       const nc = c + D[cur][j];
       if (nc >= best) break;
-      if (used[j]) continue;
-      used[j] = true; path.push(j); walk(j, nc); path.pop(); used[j] = false;
+      if (used[group[j]]) continue;
+      used[group[j]] = true; path.push(j); walk(j, nc); path.pop(); used[group[j]] = false;
     }
   };
-  for (let i = 0; i < n; i++) { used[i] = true; path.push(i); walk(i, 0); path.pop(); used[i] = false; }
+  for (let i = 0; i < n; i++) { used[group[i]] = true; path.push(i); walk(i, 0); path.pop(); used[group[i]] = false; }
   return { miles: best, stops: bestPath.map((i) => points[i]), method: "exact" };
 }
