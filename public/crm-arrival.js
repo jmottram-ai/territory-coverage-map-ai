@@ -71,6 +71,7 @@ export function watchCrmArrival(win = window) {
       if (Math.abs(top - win.scrollY) > 1) win.scrollTo({ top, left: 0, behavior: "instant" });
       if (doc.activeElement !== h) {
         h.setAttribute("tabindex", "-1");
+        h.style.outline = "none"; // A heading, not a control.
         h.focus({ preventScroll: true });
       }
     };

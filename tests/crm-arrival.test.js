@@ -10,7 +10,7 @@ function fakeWin({ search = LINK, hash = "", phone = true, nav = "navigate", scr
   const listeners = new Set();
   const w = { scrollY, innerHeight: 844, scrolls: [], location: { search, hash }, panelDocTop: 1300, barH: 60 };
   const body = { children: [] };
-  const h2 = { textContent: "Lone Star", setAttribute(k, v) { this[k] = v; }, focus(o) { this.opts = o; doc.activeElement = h2; } };
+  const h2 = { textContent: "Lone Star", style: {}, setAttribute(k, v) { this[k] = v; }, focus(o) { this.opts = o; doc.activeElement = h2; } };
   const bar = { getBoundingClientRect: () => ({ height: w.barH }) };
   const panel = { getClientRects: () => [1], querySelector: () => h2, getBoundingClientRect: () => ({ top: w.panelDocTop - w.scrollY }) };
   const doc = { body, activeElement: body, getElementById: () => panel, querySelectorAll: () => [bar] };
