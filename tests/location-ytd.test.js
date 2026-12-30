@@ -29,6 +29,9 @@ test("location figures sum exactly to each active account YTD and prior-year YTD
       assert.equal(r.ytdRevenue, Math.round(r.ytdRevenue));
       assert.ok(r.ytdRevenue > 0, acct.id + " " + r.id);
       assert.ok(r.priorYearYtd > 0, acct.id + " prior " + r.id);
+      const change = (r.ytdRevenue - r.priorYearYtd) / r.priorYearYtd;
+      assert.ok(change >= -0.25 - 1e-12 && change <= 0.35 + 1e-12, acct.id + " " + r.id + " change " + change);
+      assert.ok(r.vsPriorPct >= -25 && r.vsPriorPct <= 35, acct.id + " " + r.id + " displayed change");
     }
     const trends = new Set(rows.map((r) => r.vsPriorPct));
     assert.ok(trends.size >= 1);
@@ -52,6 +55,9 @@ test("account, branch and scorecard totals stay unchanged after the location spl
   for (const acct of suite) splitLocationFigures(acct, locationsFor(acct).map((l) => l.id));
   assert.equal(JSON.stringify([suite.map((a) => a.ytdRevenue), computeScorecard(suite, q, acts), computeManagerScorecard(suite, q, acts)]), before);
   assert.equal(computeManagerScorecard(suite, q, acts).team.ytdRevenue, suite.filter((a) => !a.hiddenProspect).reduce((s, a) => s + a.ytdRevenue, 0));
+  const allRows = active.flatMap((acct) => splitLocationFigures(acct, locationsFor(acct).map((l) => l.id)));
+  assert.equal(allRows.reduce((sum, r) => sum + r.ytdRevenue, 0), 14937216);
+  assert.equal(allRows.reduce((sum, r) => sum + r.priorYearYtd, 0), active.reduce((sum, a) => sum + priorYearYtd(a), 0));
 });
 
 test("prospects with no revenue and the YTD date label", () => {

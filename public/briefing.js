@@ -151,7 +151,69 @@ export function splitLocationFigures(account, locationIds) {
   const ytd = Math.max(0, Math.round(Number(account?.ytdRevenue) || 0));
   const prior = priorYearYtd(account);
   const ytdParts = allocateWholeDollars(ytd, ids, ":loc-ytd");
-  const priorParts = prior == null ? ids.map(() => null) : allocateWholeDollars(prior, ids, ":loc-py");
+  let priorParts = ids.map(() => null);
+  if (prior != null) {
+    priorParts = allocateWholeDollars(prior, ids, ":loc-ytd");
+    if (ids.length && ytd > 0 && prior > 0) {
+      // Give each location a steady variation around its account's change, within -25% to +35%.
+      const accountRatio = ytd / prior;
+      const raw = ids.map((id, i) => {
+        const offset = ((fnv(String(id) + ":loc-trend") % 25) - 12) / 100;
+        const ratio = Math.min(1.35, Math.max(0.75, accountRatio + offset));
+        return ytdParts[i] / ratio;
+      });
+      const lower = ytdParts.map((v) => Math.max(1, Math.ceil(v / 1.35)));
+      const upper = ytdParts.map((v) => Math.floor(v / 0.75));
+      const feasible =
+        ytdParts.every((v) => v > 0) &&
+        lower.reduce((a, b) => a + b, 0) <= prior &&
+        upper.reduce((a, b) => a + b, 0) >= prior;
+
+      if (feasible) {
+        // Find a common scale that keeps every location within its bounds and preserves the total.
+        const sumAt = (scale) => raw.reduce((sum, v, i) => sum + Math.min(upper[i], Math.max(lower[i], v * scale)), 0);
+        let lo = 0, hi = 1;
+        while (sumAt(hi) < prior) hi *= 2;
+        for (let k = 0; k < 80; k++) {
+          const mid = (lo + hi) / 2;
+          if (sumAt(mid) < prior) lo = mid;
+          else hi = mid;
+        }
+        const scaled = raw.map((v, i) => Math.min(upper[i], Math.max(lower[i], v * hi)));
+        priorParts = scaled.map((v, i) => Math.min(upper[i], Math.max(lower[i], Math.floor(v))));
+        let remain = prior - priorParts.reduce((a, b) => a + b, 0);
+        const order = scaled
+          .map((v, i) => ({ i, frac: v - Math.floor(v), id: ids[i] }))
+          .sort((a, b) => b.frac - a.frac || String(a.id).localeCompare(String(b.id)));
+        while (remain > 0) {
+          let changed = false;
+          for (const { i } of order) {
+            if (remain === 0) break;
+            if (priorParts[i] < upper[i]) {
+              priorParts[i]++;
+              remain--;
+              changed = true;
+            }
+          }
+          if (!changed) break;
+        }
+        while (remain < 0) {
+          let changed = false;
+          for (const { i } of [...order].reverse()) {
+            if (remain === 0) break;
+            if (priorParts[i] > lower[i]) {
+              priorParts[i]--;
+              remain++;
+              changed = true;
+            }
+          }
+          if (!changed) break;
+        }
+      } else {
+        priorParts = allocateWholeDollars(prior, ids, ":loc-py");
+      }
+    }
+  }
   return ids.map((id, i) => {
     const locYtd = ytdParts[i];
     const locPrior = priorParts[i];
