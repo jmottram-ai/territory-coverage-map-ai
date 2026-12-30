@@ -1,3 +1,4 @@
+import { isAllowedOrigin } from "./origin.js";
 import { HOME_ICON_SOURCES, serveHomeIcon } from "./home-icons.js";
 /**
  * Cloudflare Worker: JSON API for the Territory & Aftermarket Coverage Map.
@@ -78,6 +79,7 @@ function handleAccounts(url) {
 
 /** Core of POST /api/analyze, exported so tests can inject a mock fetch. */
 export async function handleAnalyze(request, fetchImpl) {
+  if (!isAllowedOrigin(request)) return fail("origin_not_allowed", "This request did not come from an allowed site.", 403);
   const started = Date.now();
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > MAX_BODY_BYTES) return fail("body_too_large", "Request body is too large.", 413);

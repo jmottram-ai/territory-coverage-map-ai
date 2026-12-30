@@ -62,7 +62,7 @@ export function buildProviderRequest(provider, apiKey, model, prompt) {
         method: "POST",
         headers: { "content-type": "application/json", authorization: "Bearer " + apiKey },
         body: JSON.stringify({
-          model, temperature: 0.2, response_format: { type: "json_object" },
+          model, max_tokens: 2500, temperature: 0.2, response_format: { type: "json_object" },
           messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: prompt }],
         }),
       },
