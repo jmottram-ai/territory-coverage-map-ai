@@ -854,7 +854,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
             : '<circle class="route-stop-pin" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + stopR.toFixed(2) + '"/>';
           return (
             '<g class="route-stop-g" data-route-id="' + esc(s.id) + '" data-cust-id="' + esc(s.id) + '" tabindex="0" role="button" aria-label="' +
-            esc("Open briefing for " + s.name) + '">' + shape +
+            esc("Select " + s.name) + '">' + shape +
             '<circle class="dot-hit" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + routeDotUnits(15).toFixed(2) + '"/><text class="route-stop-lbl" x="' +
             x.toFixed(1) + '" y="' + y.toFixed(1) + '">' + (idx + 1) + "</text></g>"
           );
