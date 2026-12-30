@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 // Update these together with the #whatsNew block in public/index.html.
-const EXPECTED_DATE = "Jan 1, 2027";
+const EXPECTED_DATE = "Dec 30, 2026";
 const EXPECTED_NOTES = [
-  "Select a location on the Coverage or Route Planner map to see year-to-date revenue for that office or satellite, with last year and the share of the account.",
-  "The briefing can switch between this location and the whole account. Last visit, tickets, work orders and quotes stay at the account level.",
-  "Route stops are added in Route Planner from its map or the selector, or from Accounts and Activity. Briefings no longer build the route."
+  "Tap a location on the map to see its year-to-date revenue and compare it with the whole account.",
+  "Build routes in Route Planner from the map or the location list, or from Accounts and Activity. Briefings no longer include route controls.",
+  "Phones and small tablets have an improved layout and a consistent header."
 ];
 
 const read = (f) => readFileSync(new URL("../public/" + f, import.meta.url), "utf8");
@@ -25,7 +25,7 @@ test("what's new block holds the release date and notes", () => {
   assert.ok(BLOCK.includes('<a class="whats-new-history" id="whatsNewHistory" href="https://jmottram-ai.com/#roadmap">See full history</a>'));
   assert.match(HTML, /<!-- whats-new:end -->\s*<a class="badge badge-link"[^>]*>How this works<\/a>/);
   assert.match(HTML, /<script src="\/whats-new\.js" defer><\/script>/);
-  assert.match(CSS, /@media \(max-width:760px\)\{\s*\.whats-new-btn\{min-height:44px/);
+  assert.match(CSS, /@media \(max-width:820px\)\{\s*\.whats-new-btn\{min-height:44px/);
 });
 
 function setup() {
