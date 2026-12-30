@@ -4,11 +4,11 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 // Update these together with the #whatsNew block in public/index.html.
-const EXPECTED_DATE = "Dec 30";
+const EXPECTED_DATE = "Jan 1, 2027";
 const EXPECTED_NOTES = [
-  "The Triage demo is now called Service Coordinator.",
-  "Select a customer to dim the other accounts and see that customer's satellite locations. Select a region to see its corporate offices and satellite locations.",
-  "Add any location as a route stop, then use Shortest order to cut the miles from your first stop."
+  "Select a location on the Coverage or Route Planner map to see year-to-date revenue for that office or satellite, with last year and the share of the account.",
+  "The briefing can switch between this location and the whole account. Last visit, tickets, work orders and quotes stay at the account level.",
+  "Route stops are added in Route Planner from its map or the selector, or from Accounts and Activity. Briefings no longer build the route."
 ];
 
 const read = (f) => readFileSync(new URL("../public/" + f, import.meta.url), "utf8");

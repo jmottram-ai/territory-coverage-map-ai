@@ -136,21 +136,7 @@ export function siteCardHtml(site, parent, { territory = false } = {}) {
     row("Type", site.type) + row("City", site.city + ", " + site.state) + row("Parent account", parent.name) +
     row(territory ? "Territory" : "Region", territory ? site.branchTerritory : site.region) +
     row("From HQ", "≈ " + miles + " mi") + row("Phone", site.phone) + row("Address", site.address) +
-    '</dl><p class="hint">Revenue, tickets and quotes below are for the whole account.</p></section>';
-}
-
-/** List of every location for an account. */
-export function siteListHtml(account, { activeId = null, routeIds = null, region = "all", regionOf = (l) => l.region } = {}) {
-  const locs = locationsFor(account);
-  if (locs.length < 2) return "";
-  return '<ul class="loc-list">' + locs.map((l) => {
-    const sat = l.kind === "satellite";
-    const idx = routeIds ? routeIds.indexOf(l.id) : -1;
-    const out = region !== "all" && regionOf(l) !== region;
-    const sub = l.city + ", " + l.state + (sat ? " · ≈ " + haversineMiles(account.lat, account.lng, l.lat, l.lng) + " mi" : "") + (out ? " · outside " + region : "");
-    return '<li class="' + (l.id === activeId ? "active" : "") + '"><button type="button" class="loc-pick" data-pick-loc="' + esc(l.id) + '"><i class="' + (sat ? "key-sat" : "key-corp") + '" aria-hidden="true"></i><span><b>' + esc(l.locationName) + "</b><small>" + esc(sub) + "</small></span></button>" +
-      (routeIds ? '<button type="button" class="btn-outline btn-sm loc-route' + (idx >= 0 ? " on" : "") + '" data-route-loc="' + esc(l.id) + '" aria-pressed="' + (idx >= 0) + '" aria-label="' + esc((idx >= 0 ? "Remove " : "Add ") + l.locationName + (idx >= 0 ? " from route" : " to route")) + '">' + (idx >= 0 ? "✓ Stop " + (idx + 1) : "+ Route") + "</button>" : "") + "</li>";
-  }).join("") + "</ul>";
+    "</dl></section>";
 }
 
 /** Re-render without dropping keyboard focus from a marker. */
@@ -168,8 +154,8 @@ export function keepMarkerFocus(layer, fn) {
 /** Width at which the briefing becomes a bottom sheet over the map. */
 export const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
 
-/** Text and markup for the compact phone bar. */
-export function phoneBar(view, { activeId = null, routeIds = [], region = "all", regionOf = (l) => l.region } = {}) {
+/** Text and markup for the compact selection bar under a map. */
+export function phoneBar(view, { activeId = null, routeIds = [], region = "all", regionOf = (l) => l.region, allowRoute = true, ytdLine = "" } = {}) {
   if (!view.focus) return { text: "", html: "" };
   const n = view.focusSatelliteCount;
   const count = n ? n + " satellite location" + (n === 1 ? "" : "s") : "No satellite locations";
@@ -182,11 +168,12 @@ export function phoneBar(view, { activeId = null, routeIds = [], region = "all",
   if (view.corpOutside) notes.push("Corporate office is outside " + region);
   const title = site ? site.locationName : view.focus.name;
   const sub = site ? site.type + " · " + view.focus.name + " · " + count : count;
-  const text = [title, sub, ...notes, idx >= 0 ? "On route, stop " + (idx + 1) : ""].filter(Boolean).join(". ");
+  const text = [title, sub, ytdLine, ...notes, allowRoute && idx >= 0 ? "On route, stop " + (idx + 1) : ""].filter(Boolean).join(". ");
   const html = '<div class="pb-text"><b>' + esc(title) + "</b><span>" + esc(sub) + "</span>" +
+    (ytdLine ? '<span class="pb-ytd">' + esc(ytdLine) + "</span>" : "") +
     notes.map((t) => '<span class="pb-note">' + esc(t) + "</span>").join("") + "</div>" +
     '<div class="pb-actions">' +
-    '<button type="button" class="pb-btn pb-route' + (idx >= 0 ? " on" : "") + '" data-pb="route" data-id="' + esc(active.id) + '" aria-pressed="' + (idx >= 0) + '" aria-label="' + esc((idx >= 0 ? "Stop " + (idx + 1) + ". Remove " : "Add ") + active.name + (idx >= 0 ? " from route" : " to route")) + '">' + (idx >= 0 ? "✓ Stop " + (idx + 1) : "+ Route") + "</button>" +
+    (allowRoute ? '<button type="button" class="pb-btn pb-route' + (idx >= 0 ? " on" : "") + '" data-pb="route" data-id="' + esc(active.id) + '" aria-pressed="' + (idx >= 0) + '" aria-label="' + esc((idx >= 0 ? "Stop " + (idx + 1) + ". Remove " : "Add ") + active.name + (idx >= 0 ? " from route" : " to route")) + '">' + (idx >= 0 ? "✓ Stop " + (idx + 1) : "+ Route") + "</button>" : "") +
     '<button type="button" class="pb-btn pb-main" data-pb="brief" data-id="' + esc(active.id) + '">View briefing</button>' +
     '<button type="button" class="pb-btn" data-pb="clear" aria-label="Clear customer">Clear</button></div>';
   return { text, html };

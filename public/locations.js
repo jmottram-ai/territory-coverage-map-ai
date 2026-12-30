@@ -2,8 +2,8 @@
 // Pure ES module shared by the browser UI and Node unit tests.
 //
 // Satellites live here, linked to their parent by accountId. They are never added to ACCOUNTS, so
-// account, prospect, revenue, ticket, CRM and scorecard totals are unaffected. Locations carry no
-// revenue or other financial figures. City, ZIP and coordinates are public geography; every site,
+// account, prospect, revenue, ticket, CRM and scorecard totals are unaffected. Location records store
+// no revenue figures. City, ZIP and coordinates are public geography; every site,
 // street address and phone number is synthetic.
 
 import { branchForAccount, haversineMiles, routeDistanceMiles } from "./crm.js";

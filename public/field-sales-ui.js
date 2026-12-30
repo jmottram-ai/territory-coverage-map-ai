@@ -41,9 +41,11 @@ import {
   SIMULATED_LOCATIONS,
   daysBetween,
   DEMO_TODAY_ISO,
+  locationFiguresFor,
+  ytdAsOfLabel,
 } from "/briefing.js";
 import { locationView, locationCountLabel, resolveStops, allLocations, locationsFor, satellitesFor, parentIdOf, shortestOrder } from "/locations.js";
-import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, siteCardHtml, siteListHtml, keepMarkerFocus, LEGEND_HTML, isPhone, phoneBar, renderPhoneBar, revealMapAndBar, bindNearestTap } from "/location-map.js";
+import { layoutLocations, applyFrame, locationLayerSvg, focusBarHtml, siteCardHtml, keepMarkerFocus, LEGEND_HTML, isPhone, phoneBar, renderPhoneBar, revealMapAndBar, bindNearestTap } from "/location-map.js";
 const STORAGE_KEY = "field_sales_crm_v1";
 const $ = (id) => document.getElementById(id);
 const esc = (s) =>
@@ -99,6 +101,8 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     feedback: "",
     briefingId: null,
     briefingExpanded: false,
+    briefingScope: "account",
+    briefingFromMap: false,
     nearMeId: "houston",
     routeRegion: parseRouteRegion(location.search, BRANCH_TERRITORIES).region,
     routeFocusId: null,
@@ -787,7 +791,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     if (hint) {
       hint.textContent =
         stops.length === 0
-          ? "Tap any dot to see that customer's locations · add stops from the map, Accounts & Activity or the selector"
+          ? "Tap a marker to select it · add stops from this map, the selector, or Accounts & Activity"
           : stops.length + " stop" + (stops.length > 1 ? "s" : "") + " · ≈ " + totalMiles.toLocaleString("en-US") + " straight-line mi";
     }
 
@@ -806,7 +810,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     const fb = $("route-focus-bar");
     const phone = isPhone();
     if (fb) { fb.hidden = !view.focus || phone; fb.innerHTML = phone ? "" : focusBarHtml(view, crm.routeRegion, routeRegionOf); }
-    if ($("routes-phone-bar")) renderPhoneBar($("routes-phone-bar"), $("routes-phone-live"), phone ? phoneBar(view, { activeId: crm.activeLocId, routeIds: crm.routeIds, region: crm.routeRegion, regionOf: routeRegionOf }) : { text: "", html: "" });
+    if ($("routes-phone-bar")) renderPhoneBar($("routes-phone-bar"), $("routes-phone-live"), view.focus ? phoneBar(view, { activeId: crm.activeLocId, routeIds: crm.routeIds, region: crm.routeRegion, regionOf: routeRegionOf, allowRoute: true, ytdLine: ytdLineFor(view.focus, crm.activeLocId) }) : { text: "", html: "" });
     const lg = $("route-loc-legend");
     if (lg) { lg.hidden = !layout; lg.innerHTML = layout ? LEGEND_HTML + '<span class="hint">Tap a marker to view it or add it as a stop</span>' : ""; }
     if (svg) {
@@ -1316,12 +1320,36 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     return allCrmAccounts().find((a) => a.id === id) || null;
   }
 
-  function openBriefing(id, { expand = false, returnTo = null } = {}) {
+  function accountLocationIds(acct) {
+    return locationsFor(acct).map((l) => l.id);
+  }
+
+  function figuresFor(acct, locId) {
+    if (!acct) return null;
+    return locationFiguresFor(acct, locId || acct.id, accountLocationIds(acct));
+  }
+
+  function ytdLineFor(acct, locId) {
+    if (!acct) return "";
+    const ytd = Number(acct.ytdRevenue) || 0;
+    if (!ytd) return "No revenue yet";
+    const fig = figuresFor(acct, locId || acct.id);
+    if (!fig) return "";
+    const pct = fig.vsPriorPct == null ? "" : " · " + (fig.vsPriorPct >= 0 ? "+" : "") + fig.vsPriorPct + "% vs last year";
+    return usd(fig.ytdRevenue) + " YTD" + pct;
+  }
+
+  function openBriefing(id, { expand = false, returnTo = null, fromMap = false } = {}) {
     const acct = findAnyAccount(parentIdOf(id));
     if (!acct) return;
     crm.returnTo = returnTo;
     crm.briefingId = acct.id;
     crm.activeLocId = id;
+    crm.briefingFromMap = Boolean(fromMap) && (crm.view === "coverage" || crm.view === "routes");
+    const site = locationsFor(acct).find((l) => l.id === id);
+    const satellite = site && site.kind === "satellite";
+    const canSwitch = crm.briefingFromMap && satellitesFor(acct).length > 0 && !acct.isUploaded;
+    crm.briefingScope = canSwitch && satellite ? "location" : "account";
     if (crm.view === "routes") crm.routeFocusId = acct.id;
     crm.briefingExpanded = expand;
     crm.selectedId = acct.id;
@@ -1331,9 +1359,8 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     if (returnTo) $("briefing-close")?.focus({ preventScroll: true });
   }
 
-  // Map taps on phones select on the map first; the briefing opens from the bar.
+  // Route Planner map taps select the location and show the bar; the briefing opens from View briefing.
   function tapRouteLocation(id) {
-    if (!isPhone()) return openBriefing(id);
     if (crm.briefingId) closeBriefing();
     crm.routeFocusId = parentIdOf(id);
     crm.activeLocId = id;
@@ -1351,10 +1378,10 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     crm.returnTo = null;
     crm.briefingId = null;
     crm.briefingExpanded = false;
+    crm.briefingFromMap = false;
+    crm.briefingScope = "account";
     const el = $("briefing");
     if (el) el.hidden = true;
-    const headToggle = $("briefing-route-toggle");
-    if (headToggle) headToggle.hidden = true;
     document.body.classList.remove("briefing-open");
     renderRouteView();
   }
@@ -1396,18 +1423,32 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     const points = buildTalkingPoints(snap);
     const svc = snap.service;
 
-    $("briefing-title").textContent = acct.name;
-    $("briefing-loc").textContent = acct.city + ", " + acct.state + " · " + acct.branchTerritory + (acct.crmStatus === "new" ? " · New prospect" : "");
+    const canSwitch = crm.briefingFromMap && satellitesFor(acct).length > 0 && !acct.isUploaded;
+    if (!canSwitch) crm.briefingScope = "account";
+    const showLocation = canSwitch && crm.briefingScope === "location";
+    const locFig = figuresFor(acct, site.id);
+    const heading = showLocation
+      ? (isSite ? site.locationName : "Corporate office")
+      : acct.name;
+    $("briefing-title").textContent = heading;
+    $("briefing-loc").textContent = showLocation
+      ? (isSite ? site.type + " · " + site.city + ", " + site.state + " · " + acct.name : acct.city + ", " + acct.state + " · " + acct.name)
+      : acct.city + ", " + acct.state + " · " + acct.branchTerritory + (acct.crmStatus === "new" ? " · New prospect" : "");
     $("briefing-kicker").textContent = "Pre-visit briefing · " + fmtDay(DEMO_TODAY_ISO);
 
+    const ytdNow = showLocation ? locFig?.ytdRevenue : snap.ytdRevenue;
+    const ytdPrior = showLocation ? locFig?.priorYearYtd : snap.priorYearYtd;
+    const ytdPct = showLocation ? locFig?.vsPriorPct : snap.vsPriorPct;
     const vsHtml =
-      snap.vsPriorPct == null
+      !(Number(acct.ytdRevenue) || 0)
+        ? '<div class="sub">No revenue yet</div>'
+        : ytdPct == null
         ? '<div class="sub">No prior-year revenue</div>'
-        : '<div class="sub ' + (snap.vsPriorPct >= 0 ? "trend-up" : "trend-down") + '">' +
-          (snap.vsPriorPct >= 0 ? "▲ +" : "▼ ") +
-          snap.vsPriorPct +
+        : '<div class="sub ' + (ytdPct >= 0 ? "trend-up" : "trend-down") + '">' +
+          (ytdPct >= 0 ? "▲ +" : "▼ ") +
+          ytdPct +
           "% vs last year (" +
-          usdShort(snap.priorYearYtd) +
+          usdShort(ytdPrior) +
           ")</div>";
 
     const lv = snap.lastVisit;
@@ -1420,12 +1461,28 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       ? '<div class="val">' + svc.open + ' open</div><div class="sub">' + svc.tickets.length + " tickets · " + svc.workOrders.length + " work orders</div>"
       : '<div class="val">None yet</div><div class="sub">No Service Coordinator history</div>';
 
+    const switchHtml = canSwitch
+      ? '<div class="brief-scope" role="group" aria-label="YTD figures for">' +
+        '<button type="button" class="brief-scope-btn' + (showLocation ? " active" : "") + '" data-brief-scope="location" aria-pressed="' + (showLocation ? "true" : "false") + '">This location</button>' +
+        '<button type="button" class="brief-scope-btn' + (!showLocation ? " active" : "") + '" data-brief-scope="account" aria-pressed="' + (!showLocation ? "true" : "false") + '">Whole account</button>' +
+        "</div>"
+      : "";
+    const shareHtml = showLocation && locFig?.sharePct != null
+      ? '<div class="sub">' + locFig.sharePct + "% of account total</div>"
+      : "";
+    const accountYtdHtml = showLocation
+      ? '<div class="brief-kpi"><div class="lbl">Whole account YTD</div><div class="val">' + usd(snap.ytdRevenue) + '</div><div class="sub">' + esc(ytdAsOfLabel()) + "</div></div>"
+      : "";
+    const ytdVal = !(Number(acct.ytdRevenue) || 0) ? "No revenue yet" : usd(ytdNow);
     const kpiHtml =
+      switchHtml +
+      '<p class="brief-ytd-asof">' + esc(ytdAsOfLabel()) + "</p>" +
       '<div class="brief-kpis">' +
-      '<div class="brief-kpi"><div class="lbl">YTD Revenue</div><div class="val">' + usd(snap.ytdRevenue) + "</div>" + vsHtml + "</div>" +
-      '<div class="brief-kpi"><div class="lbl">Last Visit</div>' + lastVisitHtml + "</div>" +
-      '<div class="brief-kpi"><div class="lbl">Open Tickets &amp; WOs</div>' + svcHtml + "</div>" +
-      '<div class="brief-kpi"><div class="lbl">Open Quotes</div><div class="val">' + snap.openQuotes.length + " · " + usdShort(snap.openQuoteValue) + '</div><div class="sub">' +
+      '<div class="brief-kpi"><div class="lbl">YTD Revenue</div><div class="val">' + ytdVal + "</div>" + vsHtml + shareHtml + "</div>" +
+      accountYtdHtml +
+      '<div class="brief-kpi"><div class="lbl">Last Visit <span class="whole-acct">Whole account</span></div>' + lastVisitHtml + "</div>" +
+      '<div class="brief-kpi"><div class="lbl">Open Tickets &amp; WOs <span class="whole-acct">Whole account</span></div>' + svcHtml + "</div>" +
+      '<div class="brief-kpi"><div class="lbl">Open Quotes <span class="whole-acct">Whole account</span></div><div class="val">' + snap.openQuotes.length + " · " + usdShort(snap.openQuoteValue) + '</div><div class="sub">' +
       (snap.openQuotes.length ? "Oldest " + snap.openQuotes[0].ageDays + "d" : "None open") +
       "</div></div>" +
       "</div>";
@@ -1525,21 +1582,12 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
 
     const linksHtml =
       '<div class="brief-links">' +
-      '<button type="button" class="btn-outline" id="brief-open-crm">Open in Accounts &amp; Activity</button>' +
-      '<button type="button" class="' + (snap.routeIndex >= 0 ? "btn-outline" : "btn-outline") + '" id="brief-toggle-route">' +
-      (snap.routeIndex >= 0 ? "In route (Stop #" + (snap.routeIndex + 1) + ") · Remove" : "Add to route") +
-      "</button></div>" +
+      '<button type="button" class="btn-outline" id="brief-open-crm">Open in Accounts &amp; Activity</button></div>' +
       (crm.feedback && crm.briefingFeedback ? '<div class="role-note">' + esc(crm.feedback) + "</div>" : "");
 
     const onRoutes = crm.view === "routes";
-    const satN = satellitesFor(acct).length;
     const siteHtml = isSite ? siteCardHtml(site, acct, { territory: onRoutes }) : "";
-    const locsHtml = satN
-      ? '<section class="brief-sec loc-sec"><div class="loc-panel-head"><h3>Locations · 1 corporate + ' + satN + ' satellite</h3>' +
-        (onRoutes || crm.view === "coverage" ? '<button type="button" class="btn-outline btn-sm" id="brief-show-map">View on map</button>' : "") + "</div>" +
-        siteListHtml(acct, { activeId: site.id, routeIds: crm.routeIds, region: onRoutes ? crm.routeRegion : "all", regionOf: routeRegionOf }) + "</section>"
-      : "";
-    $("briefing-body").innerHTML = siteHtml + actionsHtml + (onRoutes ? locsHtml + kpiHtml : kpiHtml + locsHtml) + talkHtml + noteHtml + svcList + quotesHtml + fuHtml + contactHtml + linksHtml;
+    $("briefing-body").innerHTML = siteHtml + actionsHtml + kpiHtml + talkHtml + noteHtml + svcList + quotesHtml + fuHtml + contactHtml + linksHtml;
     el.hidden = false;
     document.body.classList.add("briefing-open");
     setBriefingExpanded(crm.briefingExpanded);
@@ -1560,41 +1608,11 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       setView("crm");
       if (window.matchMedia("(max-width: 760px)").matches) $("crm-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    const body = $("briefing-body");
-    body.querySelectorAll("[data-route-loc]").forEach((b) => b.addEventListener("click", () => {
-      toggleRouteStop(b.dataset.routeLoc);
+    $("briefing-body").querySelectorAll("[data-brief-scope]").forEach((b) => b.addEventListener("click", () => {
+      crm.briefingScope = b.dataset.briefScope === "location" ? "location" : "account";
       renderBriefing();
-      body.querySelector('[data-route-loc="' + CSS.escape(b.dataset.routeLoc) + '"]')?.focus({ preventScroll: true });
+      $("briefing-body").querySelector('[data-brief-scope="' + crm.briefingScope + '"]')?.focus({ preventScroll: true });
     }));
-    body.querySelectorAll("[data-pick-loc]").forEach((b) => b.addEventListener("click", () => {
-      crm.activeLocId = b.dataset.pickLoc;
-      renderBriefing();
-      renderRouteView();
-      if (crm.view === "coverage" && onPickLocation) onPickLocation(crm.activeLocId);
-      body.scrollTop = 0;
-    }));
-    $("brief-show-map")?.addEventListener("click", () => {
-      const back = crm.returnTo;
-      dismissBriefing();
-      const wrap = $(onRoutes ? "route-map-wrap" : "map-wrap");
-      if (back) revealMapAndBar(wrap, back);
-      else wrap?.scrollIntoView({ block: "center" });
-    });
-    const onToggleRoute = () => {
-      toggleRouteStop(site.id);
-      renderBriefing();
-    };
-    $("brief-toggle-route")?.addEventListener("click", onToggleRoute);
-    const headToggle = $("briefing-route-toggle");
-    if (headToggle) {
-      const onRoute = snap.routeIndex >= 0;
-      headToggle.hidden = false;
-      headToggle.textContent = onRoute ? "✓ On route" : "+ Route";
-      headToggle.classList.toggle("on-route", onRoute);
-      headToggle.setAttribute("aria-pressed", onRoute ? "true" : "false");
-      headToggle.setAttribute("aria-label", onRoute ? "On route (Stop #" + (snap.routeIndex + 1) + "). Remove " + site.name + " from route" : "Add " + site.name + " to route");
-      headToggle.onclick = onToggleRoute;
-    }
   }
 
   function renderNearMe() {
@@ -1739,7 +1757,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     const b = e.target.closest("[data-pb]");
     if (!b) return;
     if (b.dataset.pb === "route") toggleRouteStop(b.dataset.id);
-    else if (b.dataset.pb === "brief") openBriefing(b.dataset.id, { returnTo: routeBar });
+    else if (b.dataset.pb === "brief") openBriefing(b.dataset.id, { returnTo: routeBar, fromMap: true });
     else {
       const q = CSS.escape(crm.routeFocusId || "");
       clearRouteFocus();
@@ -1774,7 +1792,9 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
   });
   $("near-me-list")?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-near-id]");
-    if (b) tapRouteLocation(b.dataset.nearId);
+    if (!b) return;
+    if (!isPhone()) openBriefing(b.dataset.nearId, { fromMap: true });
+    else tapRouteLocation(b.dataset.nearId);
   });
 
   $("crm-zoom-bar")?.addEventListener("click", (e) => {
@@ -1860,5 +1880,9 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     closeBriefing,
     toggleRouteStop,
     routeIds: () => crm.routeIds,
+    ytdLineFor: (locId) => {
+      const acct = findAnyAccount(parentIdOf(locId));
+      return ytdLineFor(acct, locId);
+    },
   };
 }

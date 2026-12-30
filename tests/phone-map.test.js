@@ -13,11 +13,13 @@ const branchOf = (l) => l.branchTerritory;
 
 test("phone bar shows the customer, satellite count, View briefing and Clear", () => {
   const v = locationView(suite, { focusId: "lone-star-pipeline" });
-  const b = phoneBar(v, { activeId: "lone-star-pipeline" });
+  const b = phoneBar(v, { activeId: "lone-star-pipeline", allowRoute: false, ytdLine: "$120,000 YTD · +4% vs last year" });
   assert.match(b.html, /<b>Lone Star Pipeline Services<\/b><span>5 satellite locations<\/span>/);
+  assert.match(b.html, /\$120,000 YTD · \+4% vs last year/);
   assert.match(b.html, /data-pb="brief"[^>]*>View briefing</);
   assert.match(b.html, /data-pb="clear"[^>]*>Clear</);
-  assert.equal(b.text, "Lone Star Pipeline Services. 5 satellite locations");
+  assert.doesNotMatch(b.html, /\+ Route/);
+  assert.equal(b.text, "Lone Star Pipeline Services. 5 satellite locations. $120,000 YTD · +4% vs last year");
   assert.deepEqual(phoneBar(locationView(suite)), { text: "", html: "" });
 });
 
@@ -43,8 +45,9 @@ test("phone bars sit in flow under each map with a polite live region and 44px b
   }
   assert.match(css, /\.pb-btn\{[^}]*min-height:44px/);
   assert.doesNotMatch(css.match(/\.phone-bar\{[^}]*\}/)[0], /position/);
-  assert.match(read("app.js"), /if \(isPhone\(\)\) \{[^\n]*revealMapAndBar[^\n]*\n\s*else suite\?\.openBriefing\(locId\)/);
-  assert.match(read("field-sales-ui.js"), /if \(!isPhone\(\)\) return openBriefing\(id\)/);
+  assert.match(read("app.js"), /if \(isPhone\(\)\) \{[^\n]*revealMapAndBar[^\n]*\n\s*else suite\?\.openBriefing\(locId, \{ fromMap: true \}\)/);
+  assert.match(read("field-sales-ui.js"), /function tapRouteLocation\(id\) \{\n    if \(crm\.briefingId\) closeBriefing\(\);/);
+  assert.doesNotMatch(read("field-sales-ui.js"), /if \(!isPhone\(\)\) return openBriefing\(id\)/);
 });
 
 test("customer zoom keeps at least three other offices in frame for every customer", () => {

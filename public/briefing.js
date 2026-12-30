@@ -102,6 +102,74 @@ export function priorYearYtd(account) {
   return Math.max(1000, Math.round(ytd / (1 + growth)));
 }
 
+/** Date label for location and account YTD figures. Uses the demo calendar date. */
+export function ytdAsOfLabel(iso = DEMO_TODAY_ISO) {
+  const d = new Date(String(iso) + "T12:00:00Z");
+  if (Number.isNaN(d.getTime())) return "YTD as of " + iso;
+  return "YTD as of " + d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+
+function allocateWholeDollars(total, ids, salt) {
+  const n = ids.length;
+  if (!n) return [];
+  const amount = Math.max(0, Math.round(Number(total) || 0));
+  if (!amount) return ids.map(() => 0);
+  const weights = ids.map((id) => {
+    const corporate = !String(id).includes("--");
+    const span = corporate ? 11 : 15;
+    const base = corporate ? 34 : 11;
+    return base + (fnv(String(id) + salt) % span);
+  });
+  const weightSum = weights.reduce((s, w) => s + w, 0);
+  const raw = weights.map((w) => (amount * w) / weightSum);
+  const parts = raw.map((x) => Math.floor(x));
+  let remain = amount - parts.reduce((s, x) => s + x, 0);
+  const order = raw
+    .map((x, i) => ({ i, frac: x - parts[i], id: ids[i] }))
+    .sort((a, b) => b.frac - a.frac || String(a.id).localeCompare(String(b.id)));
+  for (let k = 0; k < remain; k++) parts[order[k].i] += 1;
+  if (amount >= n) {
+    for (let i = 0; i < n; i++) {
+      if (parts[i] > 0) continue;
+      let donor = 0;
+      for (let j = 1; j < n; j++) if (parts[j] > parts[donor]) donor = j;
+      if (parts[donor] > 1) {
+        parts[donor] -= 1;
+        parts[i] += 1;
+      }
+    }
+  }
+  return parts;
+}
+
+/**
+ * Split an account's YTD and prior-year YTD across its corporate office and satellites.
+ * Deterministic by location id, whole dollars, and exact totals for both years.
+ */
+export function splitLocationFigures(account, locationIds) {
+  const ids = [...(locationIds || [])];
+  const ytd = Math.max(0, Math.round(Number(account?.ytdRevenue) || 0));
+  const prior = priorYearYtd(account);
+  const ytdParts = allocateWholeDollars(ytd, ids, ":loc-ytd");
+  const priorParts = prior == null ? ids.map(() => null) : allocateWholeDollars(prior, ids, ":loc-py");
+  return ids.map((id, i) => {
+    const locYtd = ytdParts[i];
+    const locPrior = priorParts[i];
+    return {
+      id,
+      ytdRevenue: locYtd,
+      priorYearYtd: locPrior,
+      vsPriorPct: locPrior ? Math.round(((locYtd - locPrior) / locPrior) * 100) : null,
+      sharePct: ytd ? Math.round((locYtd / ytd) * 1000) / 10 : null,
+    };
+  });
+}
+
+export function locationFiguresFor(account, locationId, locationIds) {
+  const rows = splitLocationFigures(account, locationIds);
+  return rows.find((r) => r.id === locationId) || rows[0] || null;
+}
+
 export function buildCustomerSnapshot(account, { quotes = [], activities = [], routeIds = [] } = {}) {
   const acctQuotes = quotes.filter((q) => q.accountId === account.id);
   const openQuotes = acctQuotes

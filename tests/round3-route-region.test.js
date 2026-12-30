@@ -109,13 +109,12 @@ test("outside-region note renders once, as the amber chip next to the region sel
   assert.doesNotMatch(bar.slice(bar.indexOf('bar.innerHTML')), /outsideNote/);
 });
 
-test("briefing header has a compact route toggle that shares the lower button's handler", () => {
-  assert.match(HTML, /id="briefing-route-toggle"/);
-  const head = HTML.slice(HTML.indexOf('class="briefing-head-btns"'), HTML.indexOf('id="briefing-close"'));
-  assert.ok(head.includes('id="briefing-route-toggle"'), "toggle sits in the header button group before Close");
-  assert.match(UI_SRC, /headToggle\.textContent = onRoute \? "✓ On route" : "\+ Route"/);
-  assert.match(UI_SRC, /headToggle\.setAttribute\("aria-label"/);
-  assert.match(UI_SRC, /\$\("brief-toggle-route"\)\?\.addEventListener\("click", onToggleRoute\)/);
-  assert.match(UI_SRC, /headToggle\.onclick = onToggleRoute/);
-  assert.match(UI_SRC, /id="brief-toggle-route"/, "lower route button is kept");
+test("briefings have no route toggle, location list, or add-to-route control", () => {
+  assert.doesNotMatch(HTML, /id="briefing-route-toggle"/);
+  assert.doesNotMatch(UI_SRC, /brief-toggle-route/);
+  assert.doesNotMatch(UI_SRC, /Locations · 1 corporate/);
+  assert.doesNotMatch(UI_SRC, /Add to route/);
+  assert.doesNotMatch(UI_SRC, /In route \(Stop #/);
+  assert.match(HTML, /id="briefing-close"/);
+  assert.match(UI_SRC, /id="crm-toggle-route"/);
 });

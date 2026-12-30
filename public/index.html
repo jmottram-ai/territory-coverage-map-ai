@@ -17,7 +17,7 @@
   <meta property="og:url" content="https://map.jmottram-ai.com/" />
   <meta property="og:title" content="Field Sales App for Equipment Dealers | Jason Mottram" />
   <meta property="og:description" content="Field sales app for equipment dealers: territory coverage map, accounts and activity, route planner, follow-ups and quotes, and a manager scorecard." />
-  <meta property="og:image" content="https://map.jmottram-ai.com/og-preview.png?v=2b51b938b632" />
+  <meta property="og:image" content="https://map.jmottram-ai.com/og-preview.png?v=665a65db5e65" />
   <meta property="og:image:type" content="image/png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -25,7 +25,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Field Sales App for Equipment Dealers | Jason Mottram" />
   <meta name="twitter:description" content="Field sales app for equipment dealers: territory coverage map, accounts and activity, route planner, follow-ups and quotes, and a manager scorecard." />
-  <meta name="twitter:image" content="https://map.jmottram-ai.com/og-preview.png?v=2b51b938b632" />
+  <meta name="twitter:image" content="https://map.jmottram-ai.com/og-preview.png?v=665a65db5e65" />
   <meta name="twitter:image:alt" content="Field Sales app with territory map, account tabs, and route planner" />
   <meta name="author" content="Jason Mottram" />
   <script type="application/ld+json">
@@ -76,13 +76,13 @@
           <button type="button" id="reset-demo-data" class="badge badge-reset" title="Restore seeded synthetic quotes, visits, routes, and prospects">Reset demo data</button>
           <!-- whats-new:start (update the date and notes here for each release) -->
           <div class="whats-new" id="whatsNew">
-            <button type="button" class="whats-new-btn" id="whatsNewBtn" aria-expanded="false" aria-controls="whatsNewPanel">Updated Dec 30</button>
+            <button type="button" class="whats-new-btn" id="whatsNewBtn" aria-expanded="false" aria-controls="whatsNewPanel">Updated Jan 1, 2027</button>
             <div class="whats-new-panel" id="whatsNewPanel" role="group" aria-labelledby="whatsNewTitle" hidden>
               <div class="whats-new-title" id="whatsNewTitle">What's new</div>
               <ul class="whats-new-list">
-                <li>The Triage demo is now called Service Coordinator.</li>
-                <li>Select a customer to dim the other accounts and see that customer's satellite locations. Select a region to see its corporate offices and satellite locations.</li>
-                <li>Add any location as a route stop, then use Shortest order to cut the miles from your first stop.</li>
+                <li>Select a location on the Coverage or Route Planner map to see year-to-date revenue for that office or satellite, with last year and the share of the account.</li>
+                <li>The briefing can switch between this location and the whole account. Last visit, tickets, work orders and quotes stay at the account level.</li>
+                <li>Route stops are added in Route Planner from its map or the selector, or from Accounts and Activity. Briefings no longer build the route.</li>
               </ul>
               <a class="whats-new-history" id="whatsNewHistory" href="https://jmottram-ai.com/#roadmap">See full history</a>
             </div>
@@ -266,7 +266,7 @@
         <div class="card map-card">
           <div class="card-head">
             <h2>Multi-Stop Field Route</h2>
-            <span class="hint" id="route-summary-hint">Tap any dot to see that customer's locations · add stops from the map, Accounts &amp; Activity or the selector</span>
+            <span class="hint" id="route-summary-hint">Tap a marker to select it · add stops from this map, the selector, or Accounts &amp; Activity</span>
           </div>
           <div class="route-region-row">
             <label class="route-region-lbl">Region
@@ -319,7 +319,6 @@
           <div class="briefing-loc" id="briefing-loc"></div>
         </div>
         <div class="briefing-head-btns">
-          <button type="button" class="drawer-close briefing-route-toggle" id="briefing-route-toggle" aria-pressed="false" hidden>+ Route</button>
           <button type="button" class="drawer-close briefing-expand-btn" id="briefing-expand-2" aria-expanded="false">Expand</button>
           <button type="button" class="drawer-close" id="briefing-close" aria-label="Close customer briefing">Close</button>
         </div>
