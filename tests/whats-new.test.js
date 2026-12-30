@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 // Update these together with the #whatsNew block in public/index.html.
-const EXPECTED_DATE = "Dec 29";
+const EXPECTED_DATE = "Dec 30";
 const EXPECTED_NOTES = [
-  "Select a customer to dim the other accounts and see that customer's satellite locations, such as yards, shops and quarries.",
-  "Select a region to see its corporate offices and satellite locations.",
+  "The Triage demo is now called Service Coordinator.",
+  "Select a customer to dim the other accounts and see that customer's satellite locations. Select a region to see its corporate offices and satellite locations.",
   "Add any location as a route stop, then use Shortest order to cut the miles from your first stop."
 ];
 
