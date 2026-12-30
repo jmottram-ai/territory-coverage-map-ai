@@ -74,12 +74,12 @@ test("CSP allows the site emblem from the hub origin only, and keeps the analyti
 });
 
 test("phones keep only a slim fixed bar with the product name and the emblem", () => {
-  assert.match(CSS, /@media \(max-width:760px\)\{[\s\S]*?\.brand-lockup\{[\s\S]*?position:fixed;top:0;left:0;right:0;height:60px/);
-  assert.match(CSS, /@media \(max-width:760px\)\{[\s\S]*?\.topbar\{position:relative/);
+  assert.match(CSS, /@media \(max-width:820px\)\{[\s\S]*?\.brand-lockup\{[\s\S]*?position:fixed;top:0;left:0;right:0;height:60px/);
+  assert.match(CSS, /@media \(max-width:820px\)\{[\s\S]*?\.topbar\{position:relative/);
   assert.match(CSS, /\.brand-lockup > \.badge-home\.site-emblem-link\{position:static;flex:none;margin:-4px\}/);
   assert.match(CSS, /\.brand-lockup\{gap:12px;padding:6px 14px 6px 14px\}/);
   assert.doesNotMatch(CSS, /site-emblem-link\{position:fixed/, "emblem is no longer pinned to the right");
-  assert.match(CSS, /@media \(max-width:760px\)\{\.topbar\{backdrop-filter:none/);
+  assert.match(CSS, /@media \(max-width:820px\)\{\.topbar\{backdrop-filter:none/);
   assert.match(HTML, /<div class="brand-lockup">/);
   assert.equal((HTML.match(/site-emblem-link/g) || []).length, 1, "one emblem link only");
 });
@@ -94,10 +94,10 @@ test("tablet and desktop put the site emblem left of the title, where the small 
 });
 
 test("tablet and desktop briefing panel starts below the sticky header so the site emblem stays reachable", () => {
-  assert.match(CSS, /@media \(min-width:761px\)\{\s*\.briefing\{top:calc\(var\(--site-header-h,0px\) \+ var\(--suite-offset,0px\)\)\}/);
+  assert.match(CSS, /@media \(min-width:821px\)\{\s*\.briefing\{top:calc\(var\(--site-header-h,0px\) \+ var\(--suite-offset,0px\)\)\}/);
   assert.match(CSS, /@media \(max-width:760px\)\{[\s\S]*?\.briefing\{\s*top:auto;left:0;right:0;bottom:0/);
 });
 
 test("phones keep the fully expanded briefing sheet below the fixed bar so the emblem stays reachable", () => {
-  assert.match(CSS, /@media \(max-width:760px\)\{\s*\.briefing\{max-height:calc\(100dvh - 60px\)\}\s*\.briefing\.expanded\{height:calc\(100dvh - 60px\)\}\s*\}/);
+  assert.match(CSS, /@media \(max-width:820px\)\{\s*\.briefing\{max-height:calc\(100dvh - 60px\)\}\s*\.briefing\.expanded\{height:calc\(100dvh - 60px\)\}\s*\}/);
 });
