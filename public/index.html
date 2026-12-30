@@ -70,6 +70,20 @@
         </div>
         <div class="badges">
           <button type="button" id="reset-demo-data" class="badge badge-reset" title="Restore seeded synthetic quotes, visits, routes, and prospects">Reset demo data</button>
+          <!-- whats-new:start (update the date and notes here for each release) -->
+          <div class="whats-new" id="whatsNew">
+            <button type="button" class="whats-new-btn" id="whatsNewBtn" aria-expanded="false" aria-controls="whatsNewPanel">Updated Dec 29</button>
+            <div class="whats-new-panel" id="whatsNewPanel" role="group" aria-labelledby="whatsNewTitle" hidden>
+              <div class="whats-new-title" id="whatsNewTitle">What's new</div>
+              <ul class="whats-new-list">
+                <li>Select a customer to dim the other accounts and see that customer's satellite locations, such as yards, shops and quarries.</li>
+                <li>Select a region to see its corporate offices and satellite locations.</li>
+                <li>Add any location as a route stop, then use Shortest order to cut the miles from your first stop.</li>
+              </ul>
+              <a class="whats-new-history" id="whatsNewHistory" href="https://jmottram-ai.com/#roadmap">See full history</a>
+            </div>
+          </div>
+          <!-- whats-new:end -->
           <a class="badge badge-link" href="https://jmottram-ai.com/tools/field-sales/">How this works</a>
           <span class="badge badge-demo" title="Demo Mode is deterministic and costs nothing to run">Demo Mode · $0</span>
           <a class="badge badge-link" href="https://github.com/jmottram-ai/territory-coverage-map-ai" target="_blank" rel="noopener">GitHub</a>
@@ -329,6 +343,7 @@
     <p>Portfolio demo by Jason Mottram · All companies, contacts, quotes and figures are synthetic. No customer or employer data. ·
     <a href="https://github.com/jmottram-ai/territory-coverage-map-ai" target="_blank" rel="noopener">Source on GitHub</a></p>
   </footer>
+  <script src="/whats-new.js" defer></script>
   <script type="module" src="/app.js"></script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "53a13737f1c449678388060961bcebe1"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
