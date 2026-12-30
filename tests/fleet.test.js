@@ -138,7 +138,7 @@ test("Live AI prompt stays aligned with Annual Parts Spend and fleet profile con
 });
 
 test("UI shell keeps the home link, analytics beacon, and CSP-safe markup", () => {
-  assert.match(HTML, /<a class=\"badge-home site-emblem-link\" href=\"https:\/\/jmottram-ai\.com\">/);
+  assert.match(HTML, /<a class=\"badge-home site-emblem-link\" href=\"https:\/\/jmottram-ai\.com\" title=\"Back to jmottram-ai\.com home\">/);
   assert.match(HTML, /53a13737f1c449678388060961bcebe1/);
   assert.doesNotMatch(HTML, /\son[a-z]+=/i);
   assert.doesNotMatch(APP, /onclick=/i);
