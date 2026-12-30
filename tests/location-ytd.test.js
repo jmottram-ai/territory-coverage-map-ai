@@ -88,3 +88,8 @@ test("route planner selector still lists every location and Coverage phone bar h
   assert.match(UI, /allowRoute: true/);
   assert.match(readFileSync(new URL("../public/index.html", import.meta.url), "utf8"), /add stops from this map, the selector, or Accounts &amp; Activity/);
 });
+
+test("prospect briefings show the no-revenue message once per revenue card", () => {
+  assert.doesNotMatch(UI, /<div class="sub">No revenue yet<\/div>/);
+  assert.match(UI, /Whole account YTD.*No revenue yet/);
+});

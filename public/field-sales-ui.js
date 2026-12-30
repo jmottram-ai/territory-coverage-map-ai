@@ -1441,7 +1441,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     const ytdPct = showLocation ? locFig?.vsPriorPct : snap.vsPriorPct;
     const vsHtml =
       !(Number(acct.ytdRevenue) || 0)
-        ? '<div class="sub">No revenue yet</div>'
+        ? ""
         : ytdPct == null
         ? '<div class="sub">No prior-year revenue</div>'
         : '<div class="sub ' + (ytdPct >= 0 ? "trend-up" : "trend-down") + '">' +
@@ -1471,7 +1471,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       ? '<div class="sub">' + locFig.sharePct + "% of account total</div>"
       : "";
     const accountYtdHtml = showLocation
-      ? '<div class="brief-kpi"><div class="lbl">Whole account YTD</div><div class="val">' + usd(snap.ytdRevenue) + '</div><div class="sub">' + esc(ytdAsOfLabel()) + "</div></div>"
+      ? '<div class="brief-kpi"><div class="lbl">Whole account YTD</div><div class="val">' + ((Number(acct.ytdRevenue) || 0) ? usd(snap.ytdRevenue) : "No revenue yet") + '</div><div class="sub">' + esc(ytdAsOfLabel()) + "</div></div>"
       : "";
     const ytdVal = !(Number(acct.ytdRevenue) || 0) ? "No revenue yet" : usd(ytdNow);
     const kpiHtml =
