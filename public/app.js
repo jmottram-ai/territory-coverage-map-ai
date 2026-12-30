@@ -337,7 +337,7 @@ function renderPanel() {
   const mixLegend = EQUIPMENT.map((e) => '<span><span style="color:' + EQ_COLORS[e.key] + '">●</span> ' + e.label + " <b>" + a.equipment[e.key] + "</b></span>").join("");
   const signals = signalList(a).map((s) => "<li>" + esc(s) + "</li>").join("");
   const inScope = visible().some((x) => x.id === a.id);
-  const ticketsHref = triageTicketsUrl(a);
+  const ticketsHref = triageTicketsUrl(a, "field-sales");
   $("panel").innerHTML =
     '<div><span class="risk ' + a.riskTier + '">' + a.riskTier + " risk · score " + a.riskScore.toFixed(0) + '</span><div class="pname" style="margin-top:8px">' + esc(a.name) + '</div><div class="ploc">' + esc(a.city + ", " + a.state + " · " + a.region) + " · " + locChip(a) + "</div></div>" +
     '<div class="pmetrics">' +

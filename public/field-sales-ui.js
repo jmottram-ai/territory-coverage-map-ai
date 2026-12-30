@@ -148,6 +148,9 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
     if (crm.view === "routes" && crm.routeRegion && crm.routeRegion !== "all") {
       next += (next.includes("?") ? "&" : "?") + "region=" + encodeURIComponent(regionSlug(crm.routeRegion));
     }
+    // Keep the handoff source in the address until the visitor dismisses its banner.
+    const handoff = $("suiteHandoff");
+    if (handoff) next += (next.includes("?") ? "&" : "?") + "from=" + encodeURIComponent(handoff.dataset.from);
     try {
       history.replaceState(null, "", next);
     } catch {
@@ -463,7 +466,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       ? '<div class="crm-metric">' +
         '<div class="lbl">Open Tickets &amp; Work Orders</div>' +
         '<div class="val"><a class="ticket-link" href="' +
-        esc(triageTicketsUrl(acct)) +
+        esc(triageTicketsUrl(acct, "field-sales")) +
         '" target="_blank" rel="noopener">' +
         acct.openTickets +
         " open ↗</a></div>" +
@@ -1509,7 +1512,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       "</div></div></section>";
 
     const tel = "tel:" + String(site.contactPhone || "").replace(/[^\d+]/g, "");
-    const triageHref = snap.hasTriage ? triageTicketsUrl(acct) : null;
+    const triageHref = snap.hasTriage ? triageTicketsUrl(acct, "field-sales") : null;
     const actionsHtml =
       '<div class="brief-actions" role="group" aria-label="Quick actions">' +
       '<button type="button" class="brief-action primary" id="brief-log-visit"><span aria-hidden="true">📝</span>Log visit</button>' +

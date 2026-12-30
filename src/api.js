@@ -10,6 +10,7 @@
  *
  * BYOK keys are read from the request body, used for one upstream call, and never stored or logged.
  */
+import { serveHome, parseFrom } from "./suite.js";
 import { ENRICHED, BY_ID, rankByPriority } from "./scoring.js";
 import { buildBrief } from "./brief.js";
 import { liveBrief, AnalyzeError, PROVIDERS, DEFAULT_MODELS } from "./live.js";
@@ -172,6 +173,8 @@ export async function handleRequest(request, env, fetchImpl) {
     target.searchParams.set("view", "crm");
     const account = url.searchParams.get("account");
     if (account) target.searchParams.set("account", account);
+    const from = parseFrom(url.searchParams.get("from"));
+    if (from) target.searchParams.set("from", from.id);
     return new Response(null, {
       status: 301,
       headers: {
@@ -268,7 +271,7 @@ export async function handleRequest(request, env, fetchImpl) {
   }
   if (url.pathname.startsWith("/api/")) return decorateResponse(fail("not_found", "Not found.", 404), url);
   if (env && env.ASSETS) {
-    const assetRes = await env.ASSETS.fetch(request);
+    const assetRes = url.pathname === "/" ? await serveHome(request, env, url) : await env.ASSETS.fetch(request);
     return decorateResponse(assetRes, url, url.pathname === "/");
   }
   return decorateResponse(fail("not_found", "Not found.", 404), url);
