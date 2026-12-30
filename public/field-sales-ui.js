@@ -472,11 +472,11 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
         " open ↗</a></div>" +
         '<div class="sub">' +
         esc(openBreakdownLabel(acct.openTickets)) +
-        " · Triage</div></div>"
+        " · Service Coordinator</div></div>"
       : '<div class="crm-metric">' +
         '<div class="lbl">Service History</div>' +
         '<div class="val" style="font-size:14px">New Prospect</div>' +
-        '<div class="sub">No Triage tickets yet</div></div>';
+        '<div class="sub">No Service Coordinator tickets yet</div></div>';
 
     const removeProspectHtml =
       acct.crmStatus === "new"
@@ -1305,7 +1305,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       "</tbody></table></div>" +
       '<p class="hint" style="margin:0">Follow-up compliance = scheduled follow-ups not yet past due as of ' +
       DEMO_TODAY_ISO +
-      ". Open tickets &amp; work orders match the Triage queue.</p></section>";
+      ". Open tickets &amp; work orders match the Service Coordinator queue.</p></section>";
 
     root.querySelector("[data-goto-followups]")?.addEventListener("click", () => setView("followups"));
   }
@@ -1418,7 +1418,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
 
     const svcHtml = snap.hasTriage
       ? '<div class="val">' + svc.open + ' open</div><div class="sub">' + svc.tickets.length + " tickets · " + svc.workOrders.length + " work orders</div>"
-      : '<div class="val">None yet</div><div class="sub">No Triage history</div>';
+      : '<div class="val">None yet</div><div class="sub">No Service Coordinator history</div>';
 
     const kpiHtml =
       '<div class="brief-kpis">' +
@@ -1450,7 +1450,7 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
         '<section class="brief-sec"><h3>Open tickets &amp; work orders (' +
         svc.open +
         ")</h3>" +
-        (svc.open ? '<ul class="svc-list">' + woRows + tRows + "</ul>" : '<p class="placeholder" style="margin:0">Nothing open in Triage.</p>') +
+        (svc.open ? '<ul class="svc-list">' + woRows + tRows + "</ul>" : '<p class="placeholder" style="margin:0">Nothing open in Service Coordinator.</p>') +
         "</section>";
     }
 
@@ -1519,8 +1519,8 @@ export function initFieldSalesSuite({ baseAccounts, mapData, initialAccountId, o
       '<a class="brief-action" id="brief-call" href="' + esc(tel) + '"><span aria-hidden="true">📞</span>Call</a>' +
       '<a class="brief-action" id="brief-directions" href="' + esc(buildNavigateDirectUrl(site)) + '" target="_blank" rel="noopener"><span aria-hidden="true">🧭</span>Directions</a>' +
       (triageHref
-        ? '<a class="brief-action" id="brief-triage" href="' + esc(triageHref) + '" target="_blank" rel="noopener"><span aria-hidden="true">🔧</span>Open in Triage</a>'
-        : '<span class="brief-action disabled" aria-disabled="true"><span aria-hidden="true">🔧</span>No Triage yet</span>') +
+        ? '<a class="brief-action" id="brief-triage" href="' + esc(triageHref) + '" target="_blank" rel="noopener" aria-label="Open in Service Coordinator"><span aria-hidden="true">🔧</span>Service queue</a>'
+        : '<span class="brief-action disabled" aria-disabled="true"><span aria-hidden="true">🔧</span>No service history yet</span>') +
       "</div>";
 
     const linksHtml =
