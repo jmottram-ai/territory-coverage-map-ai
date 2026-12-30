@@ -9,7 +9,7 @@ import { ENRICHED } from "../src/scoring.js";
 const ORIGIN = "https://example.test";
 const get = (path, env) => handleRequest(new Request(ORIGIN + path), env);
 const post = (path, body, fetchImpl, raw) =>
-  handleRequest(new Request(ORIGIN + path, { method: "POST", body: raw ?? JSON.stringify(body) }), {}, fetchImpl);
+  handleRequest(new Request(ORIGIN + path, { method: "POST", headers: { origin: "https://map.jmottram-ai.com" }, body: raw ?? JSON.stringify(body) }), {}, fetchImpl);
 
 test("worker entry delegates to the router and falls through to static assets", async () => {
   const env = { ASSETS: { fetch: async (req) => new Response("asset:" + new URL(req.url).pathname) } };
@@ -192,7 +192,7 @@ test("live helpers: extractJson, mergeLiveBrief robustness, prompt contains only
 });
 
 test("handleAnalyze is directly callable and sets security headers", async () => {
-  const res = await handleAnalyze(new Request(ORIGIN + "/api/analyze", { method: "POST", body: "{}" }));
+  const res = await handleAnalyze(new Request(ORIGIN + "/api/analyze", { method: "POST", headers: { origin: "https://map.jmottram-ai.com" }, body: "{}" }));
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");
   assert.equal(res.headers.get("cache-control"), "no-store");
 });
