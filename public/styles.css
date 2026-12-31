@@ -943,3 +943,9 @@ a.suite-item:hover{background:rgba(255,255,255,.1);color:#fff}
  .suite-bar li:nth-child(5){grid-column:span 10}
  .suite-item{padding:0 2px;letter-spacing:normal}
 }
+
+/* Small phones: fit the account metrics into two columns without shrinking text. */
+@media (max-width:359px){
+  #panel .pmetrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #panel .pmetrics > .m{min-width:0;box-sizing:border-box;overflow-wrap:break-word}
+}
