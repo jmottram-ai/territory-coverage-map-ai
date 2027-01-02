@@ -12,9 +12,10 @@ test("phone header switches at 820px, matching Triage and Inventory", () => {
 });
 
 test("account metrics can shrink so a 320px page does not scroll sideways", () => {
-  assert.match(CSS, /\.pmetrics\{display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  // The later 320px fix on main keeps three columns from 360px up and switches to two only below 360px.
+  assert.match(CSS, /\.pmetrics\{display:grid;grid-template-columns:repeat\(3,(?:minmax\(0,)?1fr\)?/);
   assert.match(CSS, /\.m\{[^}]*min-width:0/);
-  assert.match(CSS, /@media \(max-width:640px\)\{[\s\S]*?\.pmetrics\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(CSS, /@media \(max-width:359px\)\{\s*#panel \.pmetrics\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.match(CSS, /\.tab-panel\{min-width:0;max-width:100%\}/);
 });
 

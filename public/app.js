@@ -347,7 +347,7 @@ function renderPanel() {
       '<button type="button" class="m m-action" id="open-fleet" aria-haspopup="dialog" aria-controls="fleet-drawer" aria-expanded="' + (state.fleetOpen ? "true" : "false") + '"><div class="l">Fleet size</div><div class="v">' + a.fleetSize + ' units</div><div class="hint-inline">View roster</div></button>' +
       '<a class="m m-action m-ext" id="open-tickets" href="' + esc(ticketsHref) + '" target="_blank" rel="noopener noreferrer"><div class="l">Open tickets</div><div class="v">' + a.openTickets + ' <span class="ext" aria-hidden="true">↗</span></div><div class="hint-inline">Open Service Coordinator</div></a>' +
       m("PM compliance", a.pmCompliancePct + "%") + "</div>" +
-    '<div class="open-breakdown" id="open-breakdown">Open tickets: ' + a.openTickets + ' · ' + esc(openBreakdownLabel(a.openTickets)) + ' in the triage queue</div>' +
+    '<div class="open-breakdown" id="open-breakdown">Open tickets: ' + a.openTickets + ' · ' + esc(openBreakdownLabel(a.openTickets)) + ' in the Service Coordinator queue</div>' +
         '<div><h3>Parts capture ' + a.partsCapturePct + "% → target " + a.targetCapturePct + '%</h3><div class="bar-track"><div class="bar-fill" style="width:' + a.partsCapturePct + '%"></div><div class="bar-target" style="left:' + a.targetCapturePct + '%"></div></div></div>' +
     '<div><h3>Equipment mix</h3><div class="mix">' + mix + '</div><div class="mixlegend">' + mixLegend + "</div></div>" +
     '<div><h3>Risk signals · last visit ' + a.daysSinceVisit + " days ago</h3><ul class=\"signals\">" + signals + "</ul></div>" +

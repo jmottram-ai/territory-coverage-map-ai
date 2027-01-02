@@ -1,3 +1,4 @@
+import { isAllowedOrigin } from "./origin.js";
 import { HOME_ICON_SOURCES, serveHomeIcon } from "./home-icons.js";
 /**
  * Cloudflare Worker: JSON API for the Territory & Aftermarket Coverage Map.
@@ -78,6 +79,7 @@ function handleAccounts(url) {
 
 /** Core of POST /api/analyze, exported so tests can inject a mock fetch. */
 export async function handleAnalyze(request, fetchImpl) {
+  if (!isAllowedOrigin(request)) return fail("origin_not_allowed", "This request did not come from an allowed site.", 403);
   const started = Date.now();
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > MAX_BODY_BYTES) return fail("body_too_large", "Request body is too large.", 413);
@@ -153,8 +155,20 @@ export function isWorkersDevHost(hostname) {
   return hostname.toLowerCase().endsWith(".workers.dev");
 }
 
-const FAVICON_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#0F2547"/><circle cx="16" cy="14" r="6" fill="none" stroke="#2563EB" stroke-width="3"/><path d="M16 28l-7-9h14z" fill="#38bdf8"/></svg>';
 
+const FAVICON_TYPES = new Map([
+  ["/favicon.ico", "image/vnd.microsoft.icon"],
+  ["/favicon.svg", "image/svg+xml"],
+  ["/favicon-16x16.png", "image/png"],
+  ["/favicon-32x32.png", "image/png"],
+]);
+function withFaviconType(res, pathname) {
+  const type = FAVICON_TYPES.get(pathname);
+  if (!type || !(res.ok || res.status === 304)) return res;
+  const headers = new Headers(res.headers);
+  headers.set("content-type", type);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
 function decorateResponse(res, url, isMainPage = false) {
   if (!isWorkersDevHost(url.hostname)) return res;
   const headers = new Headers(res.headers);
@@ -219,20 +233,6 @@ export async function handleRequest(request, env, fetchImpl) {
       true
     );
   }
-  if (url.pathname === "/favicon.ico" && (request.method === "GET" || request.method === "HEAD")) {
-    return decorateResponse(
-      new Response(request.method === "HEAD" ? null : FAVICON_SVG, {
-        status: 200,
-        headers: {
-          "content-type": "image/svg+xml; charset=utf-8",
-          "cache-control": "public, max-age=86400",
-          "strict-transport-security": HSTS_HEADER,
-          "x-content-type-options": "nosniff",
-        },
-      }),
-      url
-    );
-  }
   if (url.pathname === "/sitemap.xml" && (request.method === "GET" || request.method === "HEAD")) {
     return decorateResponse(
       new Response(request.method === "HEAD" ? null : SITEMAP_XML, {
@@ -273,7 +273,7 @@ export async function handleRequest(request, env, fetchImpl) {
   }
   if (url.pathname.startsWith("/api/")) return decorateResponse(fail("not_found", "Not found.", 404), url);
   if (env && env.ASSETS) {
-    const assetRes = url.pathname === "/" ? await serveHome(request, env, url) : await env.ASSETS.fetch(request);
+    const assetRes = url.pathname === "/" ? await serveHome(request, env, url) : withFaviconType(await env.ASSETS.fetch(request), url.pathname);
     return decorateResponse(assetRes, url, url.pathname === "/");
   }
   return decorateResponse(fail("not_found", "Not found.", 404), url);

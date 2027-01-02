@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 // Update these together with the #whatsNew block in public/index.html.
-const EXPECTED_DATE = "Dec 30, 2026";
+const EXPECTED_DATE = "Jan 2";
 const EXPECTED_NOTES = [
   "Tap a location on the map to see its year-to-date revenue and compare it with the whole account.",
   "Build routes in Route Planner from the map or the location list, or from Accounts and Activity. Briefings no longer include route controls.",
