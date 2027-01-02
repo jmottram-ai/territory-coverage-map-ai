@@ -85,6 +85,7 @@ async function init() {
     onRouteChange: () => { if (state.focusId && isPhone()) renderMap(); },
     onShowCoverage: () => { if (state.focusId || state.filters.region !== "all") renderMap(); },
   });
+  if (state.focusId && isPhone()) renderMap();
   if (hash.has("brief")) { await runBrief(); $("advisor").scrollIntoView({ block: "start" }); }
   else if (state.focusRequested) {
     const row = document.querySelector('#tbody tr[data-id="' + state.selectedId + '"]');
@@ -144,7 +145,7 @@ function bind() {
     const b = e.target.closest("[data-pb]");
     if (!b) return;
     if (b.dataset.pb === "route") suite?.toggleRouteStop(b.dataset.id);
-    else if (b.dataset.pb === "brief") suite?.openBriefing(b.dataset.id, { returnTo: bar });
+    else if (b.dataset.pb === "brief") suite?.openBriefing(b.dataset.id, { returnTo: bar, fromMap: true });
     else { const id = state.focusId; clearFocus(); render(); document.querySelector('#pins .pin[data-id="' + id + '"], #pins [data-loc-id="' + id + '"]')?.focus({ preventScroll: true }); }
   });
   pins.addEventListener("click", (e) => {
@@ -193,7 +194,7 @@ function openLocation(locId) {
   state.activeLocId = locId;
   select(state.focusId);
   if (isPhone()) { suite?.closeBriefing(); revealMapAndBar($("map-wrap"), $("coverage-phone-bar")); }
-  else suite?.openBriefing(locId);
+  else suite?.openBriefing(locId, { fromMap: true });
 }
 
 function clearFocus() {
@@ -272,7 +273,7 @@ function renderMap() {
   const phone = isPhone();
   fb.hidden = !view.focus || phone;
   fb.innerHTML = phone ? "" : focusBarHtml(view, region, (l) => l.region);
-  renderPhoneBar($("coverage-phone-bar"), $("coverage-phone-live"), phone ? phoneBar(view, { activeId: state.activeLocId, routeIds: suite?.routeIds() || [], region }) : { text: "", html: "" });
+  renderPhoneBar($("coverage-phone-bar"), $("coverage-phone-live"), phone ? phoneBar(view, { activeId: state.activeLocId, region, allowRoute: false, ytdLine: suite?.ytdLineFor(state.activeLocId || state.focusId) || "" }) : { text: "", html: "" });
   const lg = $("coverage-loc-legend");
   lg.hidden = !layout;
   lg.innerHTML = layout ? LEGEND_HTML + '<span class="hint">Satellite color reflects the parent account · tap a marker for details</span>' : "";
